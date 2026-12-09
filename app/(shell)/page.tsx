@@ -1,45 +1,83 @@
-import type { Metadata } from "next"
+"use client";
 
-export const metadata: Metadata = { title: "Dashboard - BANAFSHA" }
+import { useEffect, useState } from "react";
+import { supabase } from "@/lib/supabase";
+import Link from "next/link";
+import { BookOpen, Target, Trophy, Users } from "lucide-react";
 
-export default function Page() {
+export default function DashboardPage() {
+  const [stats, setStats] = useState({ questions: 0, skills: 0, attempts: 0 });
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    async function fetchStats() {
+      // Ambil total soal
+      const { count: qCount } = await supabase.from("questions").select("*", { count: "exact", head: true });
+      // Ambil total keterampilan
+      const { count: sCount } = await supabase.from("skills").select("*", { count: "exact", head: true });
+      // Ambil total riwayat kuis
+      const { count: aCount } = await supabase.from("quiz_attempts").select("*", { count: "exact", head: true });
+
+      setStats({
+        questions: qCount || 0,
+        skills: sCount || 0,
+        attempts: aCount || 0,
+      });
+      setLoading(false);
+    }
+    fetchStats();
+  }, []);
+
   return (
-    <div className="flex flex-col gap-6 p-8">
-      <div className="flex flex-col gap-2">
-        <h1 className="text-3xl font-bold tracking-tight">Selamat datang, Banafsha! 👋</h1>
-        <p className="text-muted-foreground">
-          Ini adalah pusat pembelajaranmu. Pilih menu di sebelah kiri untuk mulai berlatih soal atau melihat bank soal.
-        </p>
+    <div className="p-8 max-w-5xl mx-auto space-y-8 mt-4">
+      <div>
+        <h1 className="text-3xl font-bold text-gray-800">Selamat datang, Banafsha! 👋</h1>
+        <p className="text-gray-500 mt-2">Ini adalah pusat pembelajaranmu. Pantau terus perkembanganmu di sini.</p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
-        {/* Kartu 1 */}
-        <div className="rounded-xl border bg-card text-card-foreground shadow-sm p-6">
-          <h3 className="font-semibold leading-none tracking-tight">Latihan Interaktif</h3>
-          <p className="text-sm text-muted-foreground mt-2">Kerjakan soal-soal seru untuk menguji pemahamanmu.</p>
-          <a href="/analytics" className="inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground hover:bg-primary/90 h-9 px-4 py-2 mt-4 w-full">
-            Mulai Latihan
-          </a>
+      {/* Kartu Statistik */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="bg-white p-6 rounded-xl border shadow-sm flex items-center gap-4">
+          <div className="bg-blue-100 p-3 rounded-lg text-blue-600"><BookOpen size={24} /></div>
+          <div>
+            <p className="text-sm text-gray-500 font-medium">Total Soal</p>
+            <p className="text-2xl font-bold text-gray-800">{loading ? "..." : stats.questions}</p>
+          </div>
         </div>
-
-        {/* Kartu 2 */}
-        <div className="rounded-xl border bg-card text-card-foreground shadow-sm p-6">
-          <h3 className="font-semibold leading-none tracking-tight">Bank Soal</h3>
-          <p className="text-sm text-muted-foreground mt-2">Lihat koleksi soal yang tersedia untuk dipelajari.</p>
-          <a href="/tasks" className="inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground hover:bg-primary/90 h-9 px-4 py-2 mt-4 w-full">
-            Buka Bank Soal
-          </a>
+        <div className="bg-white p-6 rounded-xl border shadow-sm flex items-center gap-4">
+          <div className="bg-green-100 p-3 rounded-lg text-green-600"><Target size={24} /></div>
+          <div>
+            <p className="text-sm text-gray-500 font-medium">Keterampilan</p>
+            <p className="text-2xl font-bold text-gray-800">{loading ? "..." : stats.skills}</p>
+          </div>
         </div>
+        <div className="bg-white p-6 rounded-xl border shadow-sm flex items-center gap-4">
+          <div className="bg-amber-100 p-3 rounded-lg text-amber-600"><Trophy size={24} /></div>
+          <div>
+            <p className="text-sm text-gray-500 font-medium">Sesi Latihan</p>
+            <p className="text-2xl font-bold text-gray-800">{loading ? "..." : stats.attempts}</p>
+          </div>
+        </div>
+      </div>
 
-        {/* Kartu 3 */}
-        <div className="rounded-xl border bg-card text-card-foreground shadow-sm p-6">
-          <h3 className="font-semibold leading-none tracking-tight">Data Siswa</h3>
-          <p className="text-sm text-muted-foreground mt-2">Kelola profil dan pantau riwayat belajar.</p>
-          <a href="/users" className="inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-secondary text-secondary-foreground hover:bg-secondary/80 h-9 px-4 py-2 mt-4 w-full">
-            Lihat Profil
-          </a>
+      {/* Menu Cepat */}
+      <div className="bg-white p-6 rounded-xl border shadow-sm">
+        <h2 className="text-xl font-bold text-gray-800 mb-4">Mulai Belajar</h2>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <Link href="/analytics" className="p-4 border rounded-lg hover:border-blue-500 hover:bg-blue-50 transition group">
+            <h3 className="font-bold text-gray-800 group-hover:text-blue-600">Latihan Interaktif &rarr;</h3>
+            <p className="text-sm text-gray-500 mt-1">Kerjakan soal pilihan ganda.</p>
+          </Link>
+          <Link href="/skills" className="p-4 border rounded-lg hover:border-green-500 hover:bg-green-50 transition group">
+            <h3 className="font-bold text-gray-800 group-hover:text-green-600">Katalog Keterampilan &rarr;</h3>
+            <p className="text-sm text-gray-500 mt-1">Pilih topik berdasarkan mapel.</p>
+          </Link>
+          <Link href="/print" className="p-4 border rounded-lg hover:border-amber-500 hover:bg-amber-50 transition group">
+            <h3 className="font-bold text-gray-800 group-hover:text-amber-600">Cetak Lembar Soal &rarr;</h3>
+            <p className="text-sm text-gray-500 mt-1">Buat soal untuk latihan di kertas.</p>
+          </Link>
         </div>
       </div>
     </div>
-  )
+  );
 }
