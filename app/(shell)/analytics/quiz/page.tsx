@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, Suspense, useRef } from "react";
+import { useEffect, useState, Suspense } from "react";
 import { supabase } from "@/lib/supabase";
 import { useSearchParams, useRouter } from "next/navigation";
 import { Heart, Timer, XCircle, CheckCircle2 } from "lucide-react";
@@ -18,14 +18,13 @@ function QuizContent() {
   const [selectedAnswer, setSelectedAnswer] = useState<string | null>(null);
   const [score, setScore] = useState(0);
   const [isFinished, setIsFinished] = useState(false);
-  const [isGameOver, setIsGameOver] = useState(false); // Status kalah
+  const [isGameOver, setIsGameOver] = useState(false);
   const [loading, setLoading] = useState(true);
   const [history, setHistory] = useState<any[]>([]);
   
-  // --- STATE GAMIFIKASI ---
-  const [lives, setLives] = useState(3); // Nyawa awal 3
-  const [timeLeft, setTimeLeft] = useState(30); // Timer 30 detik per soal
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
+  // Gamifikasi State
+  const [lives, setLives] = useState(3);
+  const [timeLeft, setTimeLeft] = useState(30);
 
   useEffect(() => {
     async function fetchQuestions() {
@@ -46,27 +45,29 @@ function QuizContent() {
     fetchQuestions();
   }, [subjectFilter, limitCount]);
 
-  // --- LOGIKA TIMER ---
+  // Logika Timer
   useEffect(() => {
     if (selectedAnswer === null && !isFinished && !isGameOver && questions.length > 0) {
-      timerRef.current = setInterval(() => {
+      const timer = setInterval(() => {
         setTimeLeft((prev) => {
           if (prev <= 1) {
+            clearInterval(timer);
             // Waktu habis
-            if (timerRef.current) clearInterval(timerRef.current);
-            handleTimeOut();
+            if (selectedAnswer === null) {
+              setSelectedAnswer("WAKTU_HABIS");
+              setLives((l) => l - 1);
+              if (lives - 1 <= 0) setTimeout(() => setIsGameOver(true), 1500);
+            }
             return 0;
           }
           return prev - 1;
         });
       }, 1000);
+      return () => clearInterval(timer);
     }
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-    };
-  }, [currentIndex, selectedAnswer, isFinished, isGameOver, questions.length]);
+  }, [currentIndex, selectedAnswer, isFinished, isGameOver, lives, questions.length]);
 
-  // Simpan hasil ke database saat selesai (Menang atau Kalah)
+  // Simpan hasil ke database
   useEffect(() => {
     async function saveResult() {
       if ((isFinished || isGameOver) && questions.length > 0) {
@@ -88,27 +89,8 @@ function QuizContent() {
 
   const currentQ = questions[currentIndex];
 
-  // Fungsi saat waktu habis
-  function handleTimeOut() {
-    if (selectedAnswer !== null) return;
-    setSelectedAnswer("WAKTU_HABIS");
-    setLives((prev) => prev - 1);
-    setHistory([...history, {
-      prompt: currentQ.prompt,
-      userAnswer: "Waktu Habis",
-      correctAnswer: currentQ.answer,
-      isCorrect: false,
-      explain: currentQ.explain || "Tidak ada penjelasan."
-    }]);
-
-    if (lives - 1 <= 0) {
-      setTimeout(() => setIsGameOver(true), 1500);
-    }
-  }
-
   function handleAnswer(option: string) {
     if (selectedAnswer !== null) return;
-    if (timerRef.current) clearInterval(timerRef.current); // Hentikan timer
     
     setSelectedAnswer(option);
     
@@ -116,7 +98,7 @@ function QuizContent() {
     if (isCorrect) {
       setScore(score + 1);
     } else {
-      setLives((prev) => prev - 1); // Kurangi nyawa jika salah
+      setLives((prev) => prev - 1);
       if (lives - 1 <= 0) {
         setTimeout(() => setIsGameOver(true), 1500);
       }
@@ -135,21 +117,19 @@ function QuizContent() {
     if (currentIndex + 1 < questions.length) {
       setCurrentIndex(currentIndex + 1);
       setSelectedAnswer(null);
-      setTimeLeft(30); // Reset timer
+      setTimeLeft(30);
     } else {
       setIsFinished(true);
     }
   }
 
-  // --- TAMPILAN GAME OVER (Nyawa Habis) ---
   if (isGameOver) {
     return (
       <div className="p-8 max-w-2xl mx-auto text-center space-y-6 mt-10">
         <XCircle size={80} className="mx-auto text-red-500" />
         <h1 className="text-4xl font-bold text-gray-800">Yah, Nyawa Habis!</h1>
         <p className="text-xl text-gray-600">Skor kamu: <strong>{score}</strong></p>
-        <p className="text-gray-500">Jangan menyerah, coba lagi ya!</p>
-        <div className="flex flex-col sm:flex-row justify-center gap-4 mt-8">
+        <div className="flex justify-center gap-4 mt-8">
           <button onClick={() => router.push('/analytics')} className="bg-gray-200 text-gray-800 px-6 py-3 rounded-lg font-bold hover:bg-gray-300 transition">
             Kembali ke Menu
           </button>
@@ -161,7 +141,6 @@ function QuizContent() {
     );
   }
 
-  // --- TAMPILAN SELESAI (Semua soal dijawab) ---
   if (isFinished) {
     return (
       <div className="p-8 max-w-3xl mx-auto space-y-6 mt-4">
@@ -171,7 +150,6 @@ function QuizContent() {
           <p className="text-xl">Siswa: <strong>{studentName}</strong></p>
           <p className="text-2xl">Skor: <strong>{score}</strong> dari {questions.length}</p>
         </div>
-
         <div className="border rounded-xl p-6 bg-white mt-8 shadow-sm">
           <h2 className="text-xl font-bold mb-4 border-b pb-2">Rekap Jawaban:</h2>
           <div className="space-y-4">
@@ -186,7 +164,6 @@ function QuizContent() {
             ))}
           </div>
         </div>
-
         <div className="flex justify-center gap-4 mt-8">
           <button onClick={() => router.push('/analytics')} className="bg-gray-200 text-gray-800 px-6 py-3 rounded-lg font-bold hover:bg-gray-300 transition">
             Kembali ke Menu
@@ -202,12 +179,12 @@ function QuizContent() {
 
   return (
     <div className="p-8 max-w-3xl mx-auto space-y-6 mt-4">
-      {/* HEADER: Nyawa, Timer, Progress */}
+      {/* HEADER GAMIFIKASI */}
       <div className="flex justify-between items-center bg-white p-4 rounded-xl shadow-sm border">
         <div className="flex items-center gap-2">
           <span className="font-bold text-gray-600">Nyawa:</span>
           <div className="flex gap-1">
-            {[...Array(3)].map((_, i) => (
+            {[0, 1, 2].map((i) => (
               <Heart key={i} size={24} className={i < lives ? "fill-red-500 text-red-500" : "text-gray-300"} />
             ))}
           </div>
@@ -223,7 +200,6 @@ function QuizContent() {
         </div>
       </div>
 
-      {/* Progress Bar */}
       <div className="w-full bg-gray-200 rounded-full h-3">
         <div className="bg-blue-600 h-3 rounded-full transition-all" style={{ width: `${((currentIndex + 1) / questions.length) * 100}%` }}></div>
       </div>
@@ -263,7 +239,6 @@ function QuizContent() {
               {currentQ.explain || "Tidak ada penjelasan."}
             </p>
             
-            {/* Tombol Lanjut HANYA muncul jika nyawa masih ada */}
             {lives > 0 && (
               <button onClick={nextQuestion} className="mt-4 bg-blue-600 text-white px-6 py-2 rounded-lg font-bold hover:bg-blue-700">
                 {currentIndex + 1 === questions.length ? 'Lihat Hasil ➡️' : 'Soal Berikutnya ➡️'}
