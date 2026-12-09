@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { useSearchParams } from "next/navigation";
 
 export default function LatihanPage() {
   const [questions, setQuestions] = useState<any[]>([]);
@@ -12,50 +13,37 @@ export default function LatihanPage() {
   const [loading, setLoading] = useState(true);
   const [history, setHistory] = useState<any[]>([]);
   const [isRetryMode, setIsRetryMode] = useState(false);
+  
+  const searchParams = useSearchParams();
+  const subjectFilter = searchParams.get("subject"); // Menangkap mapel dari katalog
 
-  // 1. LOAD DATA DARI MEMORI SAAT HALAMAN DIBUKA
   useEffect(() => {
-    const savedSession = sessionStorage.getItem("banafsha_session");
-    
-    if (savedSession) {
-      const parsed = JSON.parse(savedSession);
-      setQuestions(parsed.questions || []);
-      setCurrentIndex(parsed.currentIndex || 0);
-      setScore(parsed.score || 0);
-      setHistory(parsed.history || []);
-      setIsFinished(parsed.isFinished || false);
-      setIsRetryMode(parsed.isRetryMode || false);
+    async function fetchQuestions() {
+      setLoading(true);
+      
+      // 1. Ambil semua soal (kita ambil 100 soal untuk diacak)
+      let query = supabase.from("questions").select("*");
+      
+      // 2. Jika ada filter mapel, saring berdasarkan mapel
+      if (subjectFilter) {
+        query = query.ilike("subject", `%${subjectFilter}%`);
+      }
+      
+      const { data, error } = await query.limit(100);
+      
+      if (!error && data) {
+        // 3. ACAK SOAL DI SINI
+        const shuffled = [...data].sort(() => Math.random() - 0.5);
+        // 4. Ambil 10 soal pertama setelah diacak
+        setQuestions(shuffled.slice(0, 10));
+      }
       setLoading(false);
-    } else {
-      // Jika tidak ada memori, ambil soal baru
-      fetchNewQuestions();
     }
-  }, []);
+    fetchQuestions();
+  }, [subjectFilter]);
 
-  // 2. SIMPAN DATA KE MEMORI SETIAP KALI ADA PERUBAHAN
-  useEffect(() => {
-    if (!loading && questions.length > 0) {
-      const sessionData = {
-        questions,
-        currentIndex,
-        score,
-        history,
-        isFinished,
-        isRetryMode
-      };
-      sessionStorage.setItem("banafsha_session", JSON.stringify(sessionData));
-    }
-  }, [questions, currentIndex, score, history, isFinished, isRetryMode, loading]);
-
-  async function fetchNewQuestions() {
-    setLoading(true);
-    const { data, error } = await supabase.from("questions").select("*").limit(10);
-    if (!error) setQuestions(data || []);
-    setLoading(false);
-  }
-
-  if (loading) return <div className="p-8 text-center mt-10">Memuat soal latihan...</div>;
-  if (questions.length === 0) return <div className="p-8 text-center mt-10">Belum ada soal di database.</div>;
+  if (loading) return <div className="p-8 text-center mt-10">Memuat soal...</div>;
+  if (questions.length === 0) return <div className="p-8 text-center mt-10">Belum ada soal untuk mapel ini di database.</div>;
 
   const currentQ = questions[currentIndex];
 
@@ -98,11 +86,9 @@ export default function LatihanPage() {
   }
 
   function retryAllQuestions() {
-    sessionStorage.removeItem("banafsha_session"); // Hapus memori
-    window.location.reload(); // Muat ulang halaman
+    window.location.reload();
   }
 
-  // --- TAMPILAN REKAP AKHIR ---
   if (isFinished) {
     const wrongCount = history.filter(h => !h.isCorrect).length;
 
@@ -146,7 +132,6 @@ export default function LatihanPage() {
     );
   }
 
-  // --- TAMPILAN SOAL ---
   const options = currentQ.options_json && currentQ.options_json.length > 0 
     ? currentQ.options_json 
     : [currentQ.answer, "Jawaban Palsu 1", "Jawaban Palsu 2", "Jawaban Palsu 3"].sort(() => Math.random() - 0.5);
@@ -158,7 +143,7 @@ export default function LatihanPage() {
       </div>
 
       <div className="flex justify-between font-semibold text-gray-600">
-        <span>Soal {currentIndex + 1} dari {questions.length}</span>
+        <span>Soal {currentIndex + 1} dari {questions.length} {subjectFilter ? `(${subjectFilter})` : ''}</span>
         <span>Skor: {score}</span>
       </div>
 
