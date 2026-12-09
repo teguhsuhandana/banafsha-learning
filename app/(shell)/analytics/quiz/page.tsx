@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, Suspense } from "react";
+import { useEffect, useState, Suspense, useRef } from "react";
 import { supabase } from "@/lib/supabase";
 import { useSearchParams, useRouter } from "next/navigation";
 import { Heart, Timer, XCircle, CheckCircle2 } from "lucide-react";
@@ -17,6 +17,7 @@ function QuizContent() {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedAnswer, setSelectedAnswer] = useState<string | null>(null);
   const [score, setScore] = useState(0);
+  const [totalDikerjakan, setTotalDikerjakan] = useState(0);
   const [isFinished, setIsFinished] = useState(false);
   const [isGameOver, setIsGameOver] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -24,13 +25,14 @@ function QuizContent() {
   
   const [lives, setLives] = useState(3);
   const [timeLeft, setTimeLeft] = useState(30);
+  const timerRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
     async function fetchQuestions() {
       let query = supabase
         .from("questions")
         .select("*")
-        .ilike("subject", `%${subjectFilter}%`)
+        .eq("subject", subjectFilter) // Perbaikan: eq bukan ilike
         .is("audio", null); 
         
       const { data, error } = await query.limit(100);
@@ -46,39 +48,34 @@ function QuizContent() {
 
   useEffect(() => {
     if (selectedAnswer === null && !isFinished && !isGameOver && questions.length > 0) {
-      const timer = setInterval(() => {
+      timerRef.current = setInterval(() => {
         setTimeLeft((prev) => {
           if (prev <= 1) {
-            clearInterval(timer);
-            if (selectedAnswer === null) {
-              setSelectedAnswer("WAKTU_HABIS");
-              setLives((l) => l - 1);
-              if (lives - 1 <= 0) setTimeout(() => setIsGameOver(true), 1500);
-            }
+            if (timerRef.current) clearInterval(timerRef.current);
+            handleTimeOut();
             return 0;
           }
           return prev - 1;
         });
       }, 1000);
-      return () => clearInterval(timer);
     }
-  }, [currentIndex, selectedAnswer, isFinished, isGameOver, lives, questions.length]);
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
+  }, [currentIndex, selectedAnswer, isFinished, isGameOver, questions.length]);
 
-  // SIMPAN HASIL & MISKONSEPSI KE DATABASE
   useEffect(() => {
     async function saveResult() {
       if ((isFinished || isGameOver) && questions.length > 0) {
-        // 1. Simpan Skor Utama
         await supabase.from("quiz_attempts").insert({
           student_name: studentName,
           subject: subjectFilter,
-          total_questions: isGameOver ? currentIndex + 1 : questions.length,
+          total_questions: totalDikerjakan || questions.length,
           correct_count: score,
-          score_pct: Math.round((score / (isGameOver ? currentIndex + 1 : questions.length)) * 100) || 0,
+          score_pct: Math.round((score / (totalDikerjakan || questions.length)) * 100) || 0,
           duration_sec: 0,
         });
 
-        // 2. Simpan Miskonsepsi (Hanya jika ada jawaban salah)
         const wrongAnswers = history.filter(h => !h.isCorrect);
         if (wrongAnswers.length > 0) {
           const mistakesPayload = wrongAnswers.map(h => ({
@@ -96,13 +93,45 @@ function QuizContent() {
   }, [isFinished, isGameOver]);
 
   if (loading) return <div className="p-8 text-center mt-10">Menyiapkan soal...</div>;
-  if (questions.length === 0) return <div className="p-8 text-center mt-10">Belum ada soal untuk mapel ini.</div>;
+  
+  if (questions.length === 0) {
+    return (
+      <div className="p-8 text-center mt-10 space-y-4">
+        <p className="text-gray-500">Belum ada soal untuk mapel ini.</p>
+        <button onClick={() => router.push('/analytics')} className="bg-blue-600 text-white px-6 py-2 rounded-lg font-bold hover:bg-blue-700">
+          Kembali ke Menu
+        </button>
+      </div>
+    );
+  }
 
   const currentQ = questions[currentIndex];
 
+  function handleTimeOut() {
+    if (selectedAnswer !== null) return;
+    setSelectedAnswer("WAKTU_HABIS");
+    setLives((prev) => prev - 1);
+    setTotalDikerjakan((prev) => prev + 1);
+    
+    setHistory([...history, {
+      prompt: currentQ.prompt,
+      userAnswer: "Waktu Habis",
+      correctAnswer: currentQ.answer,
+      isCorrect: false,
+      explain: currentQ.explain || "Tidak ada penjelasan."
+    }]);
+
+    if (lives - 1 <= 0) {
+      setTimeout(() => setIsGameOver(true), 1500);
+    }
+  }
+
   function handleAnswer(option: string) {
     if (selectedAnswer !== null) return;
+    if (timerRef.current) clearInterval(timerRef.current);
+    
     setSelectedAnswer(option);
+    setTotalDikerjakan((prev) => prev + 1);
     
     const isCorrect = option === currentQ.answer;
     if (isCorrect) {
