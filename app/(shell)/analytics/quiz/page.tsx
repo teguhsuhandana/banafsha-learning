@@ -82,7 +82,22 @@ function QuizContent() {
     setIsFinished(false);
     setIsRetryMode(true);
   }
-
+  // --- SIMPAN HASIL KE DATABASE SAAT KUIS SELESAI ---
+  useEffect(() => {
+    async function saveResult() {
+      if (isFinished && questions.length > 0) {
+        await supabase.from("quiz_attempts").insert({
+          student_name: studentName,
+          subject: subjectFilter,
+          total_questions: questions.length,
+          correct_count: score,
+          score_pct: Math.round((score / questions.length) * 100),
+          duration_sec: 0, // Bisa diisi durasi jika mau
+        });
+      }
+    }
+    saveResult();
+  }, [isFinished]);
   if (isFinished) {
     const wrongCount = history.filter(h => !h.isCorrect).length;
     return (
