@@ -7,6 +7,7 @@ import {
   UsersIcon,
   LibraryIcon,
   HistoryIcon,
+  SparklesIcon,
 } from "lucide-react"
 
 import { BRAND } from "@/config/brand"
@@ -26,6 +27,7 @@ export const NAV: NavGroup[] = [
       { title: "Bank Soal", href: "/tasks", icon: BookOpenIcon, shortcut: "t" },
       { title: "Data Siswa", href: "/users", icon: UsersIcon, shortcut: "u" },
       { title: "Riwayat Belajar", href: "/history", icon: HistoryIcon, shortcut: "h" }, 
+      { title: "Generator Soal", href: "/generator", icon: SparklesIcon, shortcut: "g" },
     ],
   },
 ]
