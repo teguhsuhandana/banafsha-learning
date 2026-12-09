@@ -8,6 +8,7 @@ import {
   HistoryIcon,
   SparklesIcon,
   PrinterIcon,
+  FileTextIcon,
 } from "lucide-react"
 
 import { BRAND } from "@/config/brand"
