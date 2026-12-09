@@ -11,7 +11,7 @@ export default function GeneratorPage() {
   const [subject, setSubject] = useState("");
   const [skillCode, setSkillCode] = useState("");
   const [difficulty, setDifficulty] = useState("Mudah");
-  const [count, setCount] = useState(10); // Default 10 soal
+  const [count, setCount] = useState(10);
   const [materialText, setMaterialText] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
   const [logs, setLogs] = useState<string[]>([]);
@@ -36,16 +36,8 @@ export default function GeneratorPage() {
     }
 
     setIsGenerating(true);
-    setLogs(["⏳ Menghubungi Gemini AI..."]);
+    setLogs(["⏳ Menghubungi Server AI..."]);
 
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) {
-      setLogs(["❌ API Key Gemini belum diatur di Vercel."]);
-      setIsGenerating(false);
-      return;
-    }
-
-    // PROMPT DIPERBARUI: AI membuat soal berdasarkan materi & jumlah yang diminta
     const prompt = `Anda adalah guru SD kelas 2. Buatkan ${count} soal pilihan ganda (MCQ) tentang "${subject}" 
     berdasarkan materi berikut: "${materialText}".
     Tingkat kesulitan: ${difficulty}.
@@ -54,18 +46,17 @@ export default function GeneratorPage() {
     [{"q_type":"MCQ","difficulty":"${difficulty}","prompt":"...","options":["A","B","C","D"],"answer":"...","explain":"..."}]`;
 
     try {
-      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`, {
+      // Memanggil API Route internal kita, bukan langsung ke Google
+      const response = await fetch("/api/generate-soal", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }]
-        })
+        body: JSON.stringify({ prompt })
       });
 
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error?.message || "Gagal menghubungi Gemini");
+      if (!response.ok) throw new Error(data.error || "Gagal menghubungi server AI");
 
-      const aiText = data.candidates[0].content.parts[0].text;
+      const aiText = data.text;
       const jsonMatch = aiText.match(/\[[\s\S]*\]/);
       if (!jsonMatch) throw new Error("Format dari AI tidak valid.");
       
@@ -75,7 +66,7 @@ export default function GeneratorPage() {
 
       const payload = generatedQuestions.map((q: any, i: number) => ({
         id: `AI-${Date.now()}-${i}`,
-        skill_id: skillCode || "GEN-AI", // Jika indikator kosong, pakai kode default
+        skill_id: skillCode || "GEN-AI",
         subject: subject,
         q_type: "MCQ",
         difficulty: q.difficulty || difficulty,
@@ -144,7 +135,7 @@ export default function GeneratorPage() {
           <div className="space-y-2">
             <label className="text-sm font-bold text-gray-700">Jumlah Soal</label>
             <input type="number" value={count} onChange={(e) => setCount(parseInt(e.target.value))} className="w-full p-3 border rounded-lg" min="1" max="20" />
-            <p className="text-xs text-gray-500">Maksimal 20 soal per generate agar AI tidak error.</p>
+            <p className="text-xs text-gray-500">Maksimal 20 soal per generate.</p>
           </div>
         </div>
 
