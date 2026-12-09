@@ -3,19 +3,18 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import Link from "next/link";
-import { BookOpen, Target, Trophy, Users } from "lucide-react";
+import { BookOpen, Target, Trophy, TrendingUp } from "lucide-react";
 
 export default function DashboardPage() {
   const [stats, setStats] = useState({ questions: 0, skills: 0, attempts: 0 });
+  const [recentScores, setRecentScores] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     async function fetchStats() {
-      // Ambil total soal
+      // 1. Ambil total statistik
       const { count: qCount } = await supabase.from("questions").select("*", { count: "exact", head: true });
-      // Ambil total keterampilan
       const { count: sCount } = await supabase.from("skills").select("*", { count: "exact", head: true });
-      // Ambil total riwayat kuis
       const { count: aCount } = await supabase.from("quiz_attempts").select("*", { count: "exact", head: true });
 
       setStats({
@@ -23,6 +22,15 @@ export default function DashboardPage() {
         skills: sCount || 0,
         attempts: aCount || 0,
       });
+
+      // 2. Ambil 5 nilai terakhir untuk grafik
+      const { data: scores } = await supabase
+        .from("quiz_attempts")
+        .select("score_pct, subject, created_at")
+        .order("created_at", { ascending: false })
+        .limit(5);
+      
+      if (scores) setRecentScores(scores.reverse()); // Dibalik agar grafik dari kiri ke kanan
       setLoading(false);
     }
     fetchStats();
@@ -58,6 +66,37 @@ export default function DashboardPage() {
             <p className="text-2xl font-bold text-gray-800">{loading ? "..." : stats.attempts}</p>
           </div>
         </div>
+      </div>
+
+      {/* Grafik Perkembangan (Gaya Bar Chart Sederhana) */}
+      <div className="bg-white p-6 rounded-xl border shadow-sm">
+        <div className="flex items-center gap-2 mb-6">
+          <TrendingUp className="text-blue-600" size={24} />
+          <h2 className="text-xl font-bold text-gray-800">Grafik 5 Latihan Terakhir</h2>
+        </div>
+        
+        {recentScores.length === 0 ? (
+          <p className="text-gray-500 text-center py-8">Belum ada data latihan. Ayo kerjakan kuis dulu!</p>
+        ) : (
+          <div className="flex items-end gap-4 h-48 pt-4">
+            {recentScores.map((s, i) => (
+              <div key={i} className="flex-1 flex flex-col items-center gap-2 group">
+                <div className="w-full bg-gray-100 rounded-t-lg relative flex-1 flex items-end">
+                  <div 
+                    className={`w-full rounded-t-lg transition-all duration-500 ${s.score_pct >= 80 ? 'bg-green-500' : s.score_pct >= 60 ? 'bg-amber-500' : 'bg-red-500'}`}
+                    style={{ height: `${s.score_pct}%` }}
+                  ></div>
+                  {/* Tooltip Nilai */}
+                  <div className="absolute -top-8 left-1/2 -translate-x-1/2 bg-gray-800 text-white text-xs py-1 px-2 rounded opacity-0 group-hover:opacity-100 transition-opacity">
+                    {s.score_pct}%
+                  </div>
+                </div>
+                <span className="text-xs font-bold text-gray-600">{s.score_pct}%</span>
+                <span className="text-[10px] text-gray-400 truncate w-full text-center" title={s.subject}>{s.subject}</span>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Menu Cepat */}
