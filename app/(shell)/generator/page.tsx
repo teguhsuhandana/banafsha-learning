@@ -1,81 +1,102 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
-import { useRouter } from "next/navigation";
-
-// DAFTAR KETERAMPILAN & INDIKATOR (Sesuai Kurikulum Merdeka)
-const SKILLS = [
-  { code: "MTH-01", subject: "Matematika", name: "Membilang & Menulis Bilangan 0-100" },
-  { code: "MTH-02", subject: "Matematika", name: "Nilai Tempat Puluhan & Satuan" },
-  { code: "MTH-04", subject: "Matematika", name: "Penjumlahan & Pengurangan" },
-  { code: "IND-01", subject: "Bahasa Indonesia", name: "Membaca & Kosakata" },
-  { code: "IND-02", subject: "Bahasa Indonesia", name: "Tanda Baca & Ejaan" },
-  { code: "ENG-01", subject: "English", name: "Colors & Numbers" },
-  { code: "IPAS-01", subject: "IPAS", name: "Siklus Hidup Hewan" },
-  { code: "PPK-01", subject: "Pendidikan Pancasila", name: "Simbol Sila Pancasila" },
-];
 
 export default function GeneratorPage() {
-  const router = useRouter();
-  const [subject, setSubject] = useState("Matematika");
-  const [skillCode, setSkillCode] = useState("MTH-01");
+  const [skills, setSkills] = useState<any[]>([]);
+  const [loadingSkills, setLoadingSkills] = useState(true);
+  
+  const [subject, setSubject] = useState("");
+  const [skillCode, setSkillCode] = useState("");
   const [difficulty, setDifficulty] = useState("Mudah");
   const [count, setCount] = useState(10);
+  
   const [isGenerating, setIsGenerating] = useState(false);
   const [logs, setLogs] = useState<string[]>([]);
 
-  // Mesin Validasi Ketat (Anti-Ngaco)
+  // 1. AMBIL DAFTAR INDIKATOR DARI SUPABASE SECARA OTOMATIS
+  useEffect(() => {
+    async function fetchSkills() {
+      // Mengambil semua data dari tabel 'skills'
+      const { data, error } = await supabase.from("skills").select("*").order("subject", { ascending: true });
+      
+      if (!error && data && data.length > 0) {
+        setSkills(data);
+        // Set otomatis mapel pertama yang ditemukan
+        setSubject(data[0].subject);
+        // Set otomatis indikator pertama yang ditemukan
+        const firstSkill = data.find(s => s.subject === data[0].subject);
+        if (firstSkill) setSkillCode(firstSkill.skill_id);
+      }
+      setLoadingSkills(false);
+    }
+    fetchSkills();
+  }, []);
+
+  // 2. MESIN VALIDASI KETAT (ANTI-NGACO)
   const validateQuestion = (q: any) => {
-    if (!q.prompt || q.prompt.length < 10) return false;
+    if (!q.prompt || q.prompt.trim().length < 10) return false;
     if (q.prompt.includes("[DIAGRAM]") || q.prompt.includes("Pilihan lain")) return false;
-    if (!q.answer) return false;
+    if (!q.answer || q.answer.trim() === "") return false;
     
-    // Cek Duplikasi Opsi
+    // Cek Duplikasi Opsi (misal A. 10 dan B. 10)
     const opts = q.options_json || [];
-    const uniqueOpts = new Set(opts.map((o: string) => o.toLowerCase()));
-    if (uniqueOpts.size !== opts.length) return false;
-    
-    // Cek apakah jawaban ada di opsi
-    if (!opts.some((o: string) => o.toLowerCase() === q.answer.toLowerCase())) return false;
-    
+    if (opts.length > 0) {
+      const uniqueOpts = new Set(opts.map((o: string) => o.toLowerCase().trim()));
+      if (uniqueOpts.size !== opts.length) return false;
+      
+      // Cek apakah jawaban benar-benar ada di dalam opsi
+      if (!opts.some((o: string) => o.toLowerCase().trim() === q.answer.toLowerCase().trim())) return false;
+    }
     return true;
   };
 
-  // Simulasi Generator (Di masa depan bisa diganti dengan Gemini AI API)
+  // 3. PROSES GENERATOR
   const generateQuestions = async () => {
     setIsGenerating(true);
+    setLogs([]);
     setLogs(prev => [...prev, "⏳ Memulai proses generator..."]);
     setLogs(prev => [...prev, `🎯 Target: ${count} soal untuk ${skillCode} (${difficulty})`]);
 
-    // 1. Ambil soal yang sudah ada sebagai referensi
+    // Ambil soal dari database berdasarkan Indikator
     const { data: existing, error } = await supabase
       .from("questions")
       .select("*")
       .eq("skill_id", skillCode)
-      .limit(100);
+      .limit(200);
 
     if (error || !existing) {
-      setLogs(prev => [...prev, "❌ Gagal mengambil database."]);
+      setLogs(prev => [...prev, "❌ Gagal mengambil data dari database."]);
       setIsGenerating(false);
       return;
     }
 
-    // 2. Filter ketat
+    setLogs(prev => [...prev, `📚 Menemukan ${existing.length} soal mentah di database untuk indikator ${skillCode}.`]);
+
+    // Saring dengan validator ketat
     const validQuestions = existing.filter(validateQuestion);
-    setLogs(prev => [...prev, `🔍 Menyaring soal... Ditemukan ${validQuestions.length} soal valid dari ${existing.length} total.`]);
+    const rejectedCount = existing.length - validQuestions.length;
+    
+    setLogs(prev => [...prev, `🗑️ Membuang ${rejectedCount} soal yang ambigu, duplikat, atau tidak valid.`]);
+    setLogs(prev => [...prev, `✅ Lolos validasi: ${validQuestions.length} soal.`]);
 
     if (validQuestions.length === 0) {
-      setLogs(prev => [...prev, "⚠️ Tidak ada soal valid untuk kriteria ini di database."]);
+      setLogs(prev => [...prev, "⚠️ Tidak ada soal valid untuk kriteria ini. Silakan cek database Anda."]);
       setIsGenerating(false);
       return;
     }
 
-    // 3. Simulasi Upload ke Supabase
-    setLogs(prev => [...prev, `✅ ${validQuestions.length} soal siap digunakan untuk latihan.`]);
-    setLogs(prev => [...prev, "🚀 Selesai! Silakan cek di menu Latihan Interaktif."]);
+    setLogs(prev => [...prev, `🚀 Siap! Silakan buka menu "Latihan Interaktif" dan pilih mapel ${subject}.`]);
     setIsGenerating(false);
   };
+
+  // Daftar Mapel Unik (diambil dari database)
+  const uniqueSubjects = [...new Set(skills.map((s) => s.subject))];
+  // Daftar Indikator berdasarkan Mapel yang dipilih
+  const filteredSkills = skills.filter((s) => s.subject === subject);
+
+  if (loadingSkills) return <div className="p-8 text-center mt-10">Memuat data indikator dari database...</div>;
 
   return (
     <div className="p-8 max-w-4xl mx-auto mt-8 space-y-8">
@@ -86,20 +107,33 @@ export default function GeneratorPage() {
 
       <div className="bg-white border rounded-xl p-6 shadow-sm space-y-6">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* Pilih Mapel */}
+          {/* Pilih Mapel Otomatis dari Database */}
           <div className="space-y-2">
-            <label className="text-sm font-bold text-gray-700">Mata Pelajaran</label>
-            <select value={subject} onChange={(e) => setSubject(e.target.value)} className="w-full p-3 border rounded-lg bg-white">
-              {Array.from(new Set(SKILLS.map(s => s.subject))).map(s => <option key={s} value={s}>{s}</option>)}
+            <label className="text-sm font-bold text-gray-700">Mata Pelajaran (Dari Database)</label>
+            <select 
+              value={subject} 
+              onChange={(e) => {
+                setSubject(e.target.value);
+                // Reset indikator ke yang pertama saat mapel berubah
+                const firstSkill = skills.find(s => s.subject === e.target.value);
+                if (firstSkill) setSkillCode(firstSkill.skill_id);
+              }} 
+              className="w-full p-3 border rounded-lg bg-white"
+            >
+              {uniqueSubjects.map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
           </div>
 
-          {/* Pilih Indikator (Kode Keterampilan) */}
+          {/* Pilih Indikator Otomatis dari Database */}
           <div className="space-y-2">
             <label className="text-sm font-bold text-gray-700">Keterampilan / Indikator</label>
-            <select value={skillCode} onChange={(e) => setSkillCode(e.target.value)} className="w-full p-3 border rounded-lg bg-white">
-              {SKILLS.filter(s => s.subject === subject).map(s => (
-                <option key={s.code} value={s.code}>{s.code} - {s.name}</option>
+            <select 
+              value={skillCode} 
+              onChange={(e) => setSkillCode(e.target.value)} 
+              className="w-full p-3 border rounded-lg bg-white"
+            >
+              {filteredSkills.map((s) => (
+                <option key={s.skill_id} value={s.skill_id}>{s.skill_id} - {s.name}</option>
               ))}
             </select>
           </div>
@@ -122,7 +156,7 @@ export default function GeneratorPage() {
         </div>
 
         <button onClick={generateQuestions} disabled={isGenerating} className="w-full bg-blue-600 text-white py-3 rounded-lg font-bold hover:bg-blue-700 disabled:opacity-50">
-          {isGenerating ? "⏳ Sedang Memproses..." : "✨ Generate Soal Valid"}
+          {isGenerating ? "⏳ Sedang Memproses..." : "✨ Generate & Uji Validasi"}
         </button>
       </div>
 
