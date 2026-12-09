@@ -13,7 +13,7 @@ export default function BankSoalPage() {
 
   useEffect(() => {
     async function fetchData() {
-      // Mengambil SEMUA data (tanpa batas limit) agar hitungan akurat
+      // AMBIL SEMUA DATA TANPA LIMIT DAN TANPA FILTER
       const { data, error } = await supabase
         .from("questions")
         .select("id, subject, prompt, answer, skill_id");
@@ -22,7 +22,7 @@ export default function BankSoalPage() {
         setAllQuestions(data);
         setFilteredQuestions(data);
         
-        // Logika Hitung berdasarkan SUBJECT
+        // HITUNG BERDASARKAN SUBJECT DI BROWSER
         const stats: Record<string, number> = {};
         data.forEach(q => {
           const subj = q.subject || "Lainnya";
@@ -41,7 +41,6 @@ export default function BankSoalPage() {
     fetchData();
   }, []);
 
-  // Fungsi untuk memfilter saat kartu diklik
   const handleFilter = (subject: string) => {
     setSelectedSubject(subject);
     if (subject === "ALL") {
@@ -62,7 +61,6 @@ export default function BankSoalPage() {
 
       {/* Rekap per Mata Pelajaran (Bisa Diklik) */}
       <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
-        {/* Tombol Semua */}
         <button 
           onClick={() => handleFilter("ALL")}
           className={`p-4 rounded-xl border shadow-sm flex flex-col items-center justify-center text-center transition-all ${selectedSubject === "ALL" ? "bg-blue-50 border-blue-500" : "bg-white hover:bg-gray-50"}`}
@@ -103,9 +101,6 @@ export default function BankSoalPage() {
           ))}
           {filteredQuestions.length === 0 && (
             <p className="text-center text-gray-500 py-10">Tidak ada soal untuk mata pelajaran ini.</p>
-          )}
-          {filteredQuestions.length > 100 && (
-            <p className="text-center text-gray-500 py-4 text-sm">Menampilkan 100 soal pertama dari total {filteredQuestions.length} soal.</p>
           )}
         </div>
       </div>
