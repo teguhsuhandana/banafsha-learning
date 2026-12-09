@@ -22,7 +22,6 @@ function QuizContent() {
   const [loading, setLoading] = useState(true);
   const [history, setHistory] = useState<any[]>([]);
   
-  // Gamifikasi State
   const [lives, setLives] = useState(3);
   const [timeLeft, setTimeLeft] = useState(30);
 
@@ -45,14 +44,12 @@ function QuizContent() {
     fetchQuestions();
   }, [subjectFilter, limitCount]);
 
-  // Logika Timer
   useEffect(() => {
     if (selectedAnswer === null && !isFinished && !isGameOver && questions.length > 0) {
       const timer = setInterval(() => {
         setTimeLeft((prev) => {
           if (prev <= 1) {
             clearInterval(timer);
-            // Waktu habis
             if (selectedAnswer === null) {
               setSelectedAnswer("WAKTU_HABIS");
               setLives((l) => l - 1);
@@ -67,10 +64,11 @@ function QuizContent() {
     }
   }, [currentIndex, selectedAnswer, isFinished, isGameOver, lives, questions.length]);
 
-  // Simpan hasil ke database
+  // SIMPAN HASIL & MISKONSEPSI KE DATABASE
   useEffect(() => {
     async function saveResult() {
       if ((isFinished || isGameOver) && questions.length > 0) {
+        // 1. Simpan Skor Utama
         await supabase.from("quiz_attempts").insert({
           student_name: studentName,
           subject: subjectFilter,
@@ -79,6 +77,19 @@ function QuizContent() {
           score_pct: Math.round((score / (isGameOver ? currentIndex + 1 : questions.length)) * 100) || 0,
           duration_sec: 0,
         });
+
+        // 2. Simpan Miskonsepsi (Hanya jika ada jawaban salah)
+        const wrongAnswers = history.filter(h => !h.isCorrect);
+        if (wrongAnswers.length > 0) {
+          const mistakesPayload = wrongAnswers.map(h => ({
+            student_name: studentName,
+            subject: subjectFilter,
+            question_prompt: h.prompt,
+            wrong_answer: h.userAnswer,
+            correct_answer: h.correctAnswer
+          }));
+          await supabase.from("mistakes").insert(mistakesPayload);
+        }
       }
     }
     saveResult();
@@ -91,7 +102,6 @@ function QuizContent() {
 
   function handleAnswer(option: string) {
     if (selectedAnswer !== null) return;
-    
     setSelectedAnswer(option);
     
     const isCorrect = option === currentQ.answer;
@@ -99,9 +109,7 @@ function QuizContent() {
       setScore(score + 1);
     } else {
       setLives((prev) => prev - 1);
-      if (lives - 1 <= 0) {
-        setTimeout(() => setIsGameOver(true), 1500);
-      }
+      if (lives - 1 <= 0) setTimeout(() => setIsGameOver(true), 1500);
     }
 
     setHistory([...history, {
@@ -179,7 +187,6 @@ function QuizContent() {
 
   return (
     <div className="p-8 max-w-3xl mx-auto space-y-6 mt-4">
-      {/* HEADER GAMIFIKASI */}
       <div className="flex justify-between items-center bg-white p-4 rounded-xl shadow-sm border">
         <div className="flex items-center gap-2">
           <span className="font-bold text-gray-600">Nyawa:</span>
