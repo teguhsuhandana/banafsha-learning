@@ -1,10 +1,12 @@
 import {
   BarChart3Icon,
+  BookOpenIcon,
   CheckSquareIcon,
   LayoutDashboardIcon,
   SettingsIcon,
   UsersIcon,
-  BookOpenIcon,
+  LibraryIcon,
+  HistoryIcon,
 } from "lucide-react"
 
 import { BRAND } from "@/config/brand"
@@ -20,8 +22,10 @@ export const NAV: NavGroup[] = [
   {
     label: "Manajemen Belajar",
     items: [
-      { title: "Data Siswa", href: "/users", icon: UsersIcon, shortcut: "u" },
+      { title: "Katalog Keterampilan", href: "/skills", icon: LibraryIcon, shortcut: "k" }, 
       { title: "Bank Soal", href: "/tasks", icon: BookOpenIcon, shortcut: "t" },
+      { title: "Data Siswa", href: "/users", icon: UsersIcon, shortcut: "u" },
+      { title: "Riwayat Belajar", href: "/history", icon: HistoryIcon, shortcut: "h" }, 
     ],
   },
 ]
