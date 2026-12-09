@@ -11,7 +11,7 @@ export default function GeneratorPage() {
   const [subject, setSubject] = useState("");
   const [skillCode, setSkillCode] = useState("");
   const [difficulty, setDifficulty] = useState("Mudah");
-  const [count, setCount] = useState(5);
+  const [count, setCount] = useState(10); // Default 10 soal
   const [materialText, setMaterialText] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
   const [logs, setLogs] = useState<string[]>([]);
@@ -38,17 +38,17 @@ export default function GeneratorPage() {
     setIsGenerating(true);
     setLogs(["⏳ Menghubungi Gemini AI..."]);
 
-    // PERHATIKAN: Menggunakan GEMINI_API_KEY
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) {
-      setLogs(["❌ API Key Gemini belum diatur di Vercel. Pastikan namanya GEMINI_API_KEY."]);
+      setLogs(["❌ API Key Gemini belum diatur di Vercel."]);
       setIsGenerating(false);
       return;
     }
 
-    const prompt = `Anda adalah guru SD kelas 2. Buatkan ${count} soal pilihan ganda (MCQ) tentang "${subject}" dengan indikator "${skillCode}". 
+    // PROMPT DIPERBARUI: AI membuat soal berdasarkan materi & jumlah yang diminta
+    const prompt = `Anda adalah guru SD kelas 2. Buatkan ${count} soal pilihan ganda (MCQ) tentang "${subject}" 
+    berdasarkan materi berikut: "${materialText}".
     Tingkat kesulitan: ${difficulty}.
-    Berdasarkan materi berikut: "${materialText}".
     
     Keluarkan HANYA format JSON array seperti ini (tanpa teks lain):
     [{"q_type":"MCQ","difficulty":"${difficulty}","prompt":"...","options":["A","B","C","D"],"answer":"...","explain":"..."}]`;
@@ -75,7 +75,7 @@ export default function GeneratorPage() {
 
       const payload = generatedQuestions.map((q: any, i: number) => ({
         id: `AI-${Date.now()}-${i}`,
-        skill_id: skillCode,
+        skill_id: skillCode || "GEN-AI", // Jika indikator kosong, pakai kode default
         subject: subject,
         q_type: "MCQ",
         difficulty: q.difficulty || difficulty,
@@ -125,15 +125,16 @@ export default function GeneratorPage() {
           </div>
 
           <div className="space-y-2">
-            <label className="text-sm font-bold text-gray-700">Indikator Soal</label>
+            <label className="text-sm font-bold text-gray-700">Indikator Soal (Opsional)</label>
             <select value={skillCode} onChange={(e) => setSkillCode(e.target.value)} className="w-full p-3 border rounded-lg bg-white">
+              <option value="">-- Materi Baru (Tanpa Indikator) --</option>
               {filteredSkills.map((s) => <option key={s.skill_id} value={s.skill_id}>{s.skill_id} - {s.name}</option>)}
             </select>
           </div>
 
           <div className="space-y-2">
             <label className="text-sm font-bold text-gray-700">Tingkat Kesulitan</label>
-            <select value={difficulty} onChange={(e) => setDifficulty(e.target.value)} className="w-full p-3 rounded-lg bg-white border">
+            <select value={difficulty} onChange={(e) => setDifficulty(e.target.value)} className="w-full p-3 border rounded-lg bg-white">
               <option value="Mudah">Mudah</option>
               <option value="Sedang">Sedang</option>
               <option value="HOTS">HOTS</option>
@@ -142,18 +143,19 @@ export default function GeneratorPage() {
 
           <div className="space-y-2">
             <label className="text-sm font-bold text-gray-700">Jumlah Soal</label>
-            <input type="number" value={count} onChange={(e) => setCount(parseInt(e.target.value))} className="w-full p-3 border rounded-lg" />
+            <input type="number" value={count} onChange={(e) => setCount(parseInt(e.target.value))} className="w-full p-3 border rounded-lg" min="1" max="20" />
+            <p className="text-xs text-gray-500">Maksimal 20 soal per generate agar AI tidak error.</p>
           </div>
         </div>
 
         <div className="space-y-2">
-          <label className="text-sm font-bold text-gray-700">Materi Teks (Tempel hasil OCR atau ketik manual)</label>
+          <label className="text-sm font-bold text-gray-700">Materi Teks</label>
           <textarea 
             value={materialText} 
             onChange={(e) => setMaterialText(e.target.value)} 
-            rows={5} 
-            className="w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500"
-            placeholder="Contoh: Penjumlahan adalah proses menggabungkan dua bilangan. 5 + 3 = 8..."
+            rows={8} 
+            className="w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 font-mono text-sm"
+            placeholder="Tempel materi pelajaran di sini..."
           ></textarea>
         </div>
 
