@@ -1,67 +1,281 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useState, Suspense, useRef } from "react";
+import { supabase } from "@/lib/supabase";
+import { useSearchParams, useRouter } from "next/navigation";
+import { Heart, Timer, XCircle, CheckCircle2 } from "lucide-react";
 
-export default function LatihanSetup() {
+function QuizContent() {
   const router = useRouter();
-  const [studentName, setStudentName] = useState("Banafsha");
-  const [subject, setSubject] = useState("Matematika");
-  const [questionCount, setQuestionCount] = useState("10");
-  const [loading, setLoading] = useState(false);
+  const searchParams = useSearchParams();
+  
+  const subjectFilter = searchParams.get("subject") || "Matematika";
+  const limitCount = parseInt(searchParams.get("count") || "10");
+  const studentName = searchParams.get("student") || "Siswa";
 
-  function handleStart() {
-    setLoading(true);
-    router.push(`/analytics/quiz?subject=${subject}&count=${questionCount}&student=${studentName}`);
+  const [questions, setQuestions] = useState<any[]>([]);
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [selectedAnswer, setSelectedAnswer] = useState<string | null>(null);
+  const [score, setScore] = useState(0);
+  const [isFinished, setIsFinished] = useState(false);
+  const [isGameOver, setIsGameOver] = useState(false); // Status kalah
+  const [loading, setLoading] = useState(true);
+  const [history, setHistory] = useState<any[]>([]);
+  
+  // --- STATE GAMIFIKASI ---
+  const [lives, setLives] = useState(3); // Nyawa awal 3
+  const [timeLeft, setTimeLeft] = useState(30); // Timer 30 detik per soal
+  const timerRef = useRef<NodeJS.Timeout | null>(null);
+
+  useEffect(() => {
+    async function fetchQuestions() {
+      let query = supabase
+        .from("questions")
+        .select("*")
+        .ilike("subject", `%${subjectFilter}%`)
+        .is("audio", null); 
+        
+      const { data, error } = await query.limit(100);
+      
+      if (!error && data) {
+        const shuffled = [...data].sort(() => Math.random() - 0.5);
+        setQuestions(shuffled.slice(0, limitCount));
+      }
+      setLoading(false);
+    }
+    fetchQuestions();
+  }, [subjectFilter, limitCount]);
+
+  // --- LOGIKA TIMER ---
+  useEffect(() => {
+    if (selectedAnswer === null && !isFinished && !isGameOver && questions.length > 0) {
+      timerRef.current = setInterval(() => {
+        setTimeLeft((prev) => {
+          if (prev <= 1) {
+            // Waktu habis
+            if (timerRef.current) clearInterval(timerRef.current);
+            handleTimeOut();
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+    }
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
+  }, [currentIndex, selectedAnswer, isFinished, isGameOver, questions.length]);
+
+  // Simpan hasil ke database saat selesai (Menang atau Kalah)
+  useEffect(() => {
+    async function saveResult() {
+      if ((isFinished || isGameOver) && questions.length > 0) {
+        await supabase.from("quiz_attempts").insert({
+          student_name: studentName,
+          subject: subjectFilter,
+          total_questions: isGameOver ? currentIndex + 1 : questions.length,
+          correct_count: score,
+          score_pct: Math.round((score / (isGameOver ? currentIndex + 1 : questions.length)) * 100) || 0,
+          duration_sec: 0,
+        });
+      }
+    }
+    saveResult();
+  }, [isFinished, isGameOver]);
+
+  if (loading) return <div className="p-8 text-center mt-10">Menyiapkan soal...</div>;
+  if (questions.length === 0) return <div className="p-8 text-center mt-10">Belum ada soal untuk mapel ini.</div>;
+
+  const currentQ = questions[currentIndex];
+
+  // Fungsi saat waktu habis
+  function handleTimeOut() {
+    if (selectedAnswer !== null) return;
+    setSelectedAnswer("WAKTU_HABIS");
+    setLives((prev) => prev - 1);
+    setHistory([...history, {
+      prompt: currentQ.prompt,
+      userAnswer: "Waktu Habis",
+      correctAnswer: currentQ.answer,
+      isCorrect: false,
+      explain: currentQ.explain || "Tidak ada penjelasan."
+    }]);
+
+    if (lives - 1 <= 0) {
+      setTimeout(() => setIsGameOver(true), 1500);
+    }
   }
 
-  return (
-    <div className="p-8 max-w-4xl mx-auto mt-8">
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-gray-800">Latihan Interaktif</h1>
-        <p className="text-gray-500 mt-1">Pilih materi, atur jumlah soal, lalu jawab langsung di aplikasi.</p>
-      </div>
+  function handleAnswer(option: string) {
+    if (selectedAnswer !== null) return;
+    if (timerRef.current) clearInterval(timerRef.current); // Hentikan timer
+    
+    setSelectedAnswer(option);
+    
+    const isCorrect = option === currentQ.answer;
+    if (isCorrect) {
+      setScore(score + 1);
+    } else {
+      setLives((prev) => prev - 1); // Kurangi nyawa jika salah
+      if (lives - 1 <= 0) {
+        setTimeout(() => setIsGameOver(true), 1500);
+      }
+    }
 
-      <div className="bg-white border rounded-xl p-6 shadow-sm space-y-6">
-        <div className="bg-blue-50 text-blue-800 p-4 rounded-lg text-sm font-medium border border-blue-100">
-          Jawaban benar dan penjelasan akan ditampilkan setelah Anda menjawab setiap soal.
-        </div>
+    setHistory([...history, {
+      prompt: currentQ.prompt,
+      userAnswer: option,
+      correctAnswer: currentQ.answer,
+      isCorrect: isCorrect,
+      explain: currentQ.explain || "Tidak ada penjelasan."
+    }]);
+  }
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="space-y-2">
-            <label className="text-sm font-bold text-gray-700">Nama Siswa</label>
-            <input type="text" value={studentName} onChange={(e) => setStudentName(e.target.value)} className="w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Masukkan nama siswa" />
-          </div>
+  function nextQuestion() {
+    if (currentIndex + 1 < questions.length) {
+      setCurrentIndex(currentIndex + 1);
+      setSelectedAnswer(null);
+      setTimeLeft(30); // Reset timer
+    } else {
+      setIsFinished(true);
+    }
+  }
 
-          <div className="space-y-2">
-            <label className="text-sm font-bold text-gray-700">Mata Pelajaran</label>
-            <select value={subject} onChange={(e) => setSubject(e.target.value)} className="w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none bg-white">
-              <option value="Matematika">Matematika</option>
-              <option value="Bahasa Indonesia">Bahasa Indonesia</option>
-              <option value="English">Bahasa Inggris</option>
-              <option value="IPAS">IPAS (Sains)</option>
-              <option value="Pendidikan Pancasila">Pendidikan Pancasila</option>
-              <option value="Seni & Budaya">Seni & Budaya</option>
-            </select>
-          </div>
-
-          <div className="space-y-2">
-            <label className="text-sm font-bold text-gray-700">Jumlah Soal</label>
-            <select value={questionCount} onChange={(e) => setQuestionCount(e.target.value)} className="w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none bg-white">
-              <option value="5">5 Soal</option>
-              <option value="10">10 Soal</option>
-              <option value="20">20 Soal</option>
-              <option value="50">50 Soal</option>
-            </select>
-          </div>
-        </div>
-
-        <div className="pt-4 border-t">
-          <button onClick={handleStart} disabled={loading} className="bg-blue-600 text-white px-8 py-3 rounded-lg font-bold hover:bg-blue-700 transition flex items-center justify-center gap-2 w-full md:w-auto">
-            {loading ? "Memuat..." : "▶ Buat Latihan"}
+  // --- TAMPILAN GAME OVER (Nyawa Habis) ---
+  if (isGameOver) {
+    return (
+      <div className="p-8 max-w-2xl mx-auto text-center space-y-6 mt-10">
+        <XCircle size={80} className="mx-auto text-red-500" />
+        <h1 className="text-4xl font-bold text-gray-800">Yah, Nyawa Habis!</h1>
+        <p className="text-xl text-gray-600">Skor kamu: <strong>{score}</strong></p>
+        <p className="text-gray-500">Jangan menyerah, coba lagi ya!</p>
+        <div className="flex flex-col sm:flex-row justify-center gap-4 mt-8">
+          <button onClick={() => router.push('/analytics')} className="bg-gray-200 text-gray-800 px-6 py-3 rounded-lg font-bold hover:bg-gray-300 transition">
+            Kembali ke Menu
+          </button>
+          <button onClick={() => window.location.reload()} className="bg-blue-600 text-white px-6 py-3 rounded-lg font-bold hover:bg-blue-700 transition">
+            Coba Lagi 🔄
           </button>
         </div>
       </div>
+    );
+  }
+
+  // --- TAMPILAN SELESAI (Semua soal dijawab) ---
+  if (isFinished) {
+    return (
+      <div className="p-8 max-w-3xl mx-auto space-y-6 mt-4">
+        <div className="text-center space-y-2">
+          <CheckCircle2 size={64} className="mx-auto text-green-500 mb-4" />
+          <h1 className="text-4xl font-bold text-green-600">Latihan Selesai! 🎉</h1>
+          <p className="text-xl">Siswa: <strong>{studentName}</strong></p>
+          <p className="text-2xl">Skor: <strong>{score}</strong> dari {questions.length}</p>
+        </div>
+
+        <div className="border rounded-xl p-6 bg-white mt-8 shadow-sm">
+          <h2 className="text-xl font-bold mb-4 border-b pb-2">Rekap Jawaban:</h2>
+          <div className="space-y-4">
+            {history.map((h, i) => (
+              <div key={i} className={`p-4 rounded-lg border-l-4 ${h.isCorrect ? 'border-l-green-500 bg-green-50' : 'border-l-red-500 bg-red-50'}`}>
+                <p className="font-medium mb-2">{i + 1}. {h.prompt}</p>
+                <div className="text-sm space-y-1">
+                  <p>Jawabanmu: <span className={h.isCorrect ? 'text-green-600 font-bold' : 'text-red-600 font-bold'}>{h.userAnswer}</span></p>
+                  {!h.isCorrect && <p>Jawaban Benar: <span className="text-green-600 font-bold">{h.correctAnswer}</span></p>}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex justify-center gap-4 mt-8">
+          <button onClick={() => router.push('/analytics')} className="bg-gray-200 text-gray-800 px-6 py-3 rounded-lg font-bold hover:bg-gray-300 transition">
+            Kembali ke Menu
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const options = currentQ.options_json && currentQ.options_json.length > 0 
+    ? currentQ.options_json 
+    : [currentQ.answer, "Pilihan A", "Pilihan B", "Pilihan C"].sort(() => Math.random() - 0.5);
+
+  return (
+    <div className="p-8 max-w-3xl mx-auto space-y-6 mt-4">
+      {/* HEADER: Nyawa, Timer, Progress */}
+      <div className="flex justify-between items-center bg-white p-4 rounded-xl shadow-sm border">
+        <div className="flex items-center gap-2">
+          <span className="font-bold text-gray-600">Nyawa:</span>
+          <div className="flex gap-1">
+            {[...Array(3)].map((_, i) => (
+              <Heart key={i} size={24} className={i < lives ? "fill-red-500 text-red-500" : "text-gray-300"} />
+            ))}
+          </div>
+        </div>
+        
+        <div className={`flex items-center gap-2 font-bold text-xl ${timeLeft <= 10 ? 'text-red-600 animate-pulse' : 'text-blue-600'}`}>
+          <Timer size={24} />
+          <span>{timeLeft}s</span>
+        </div>
+
+        <div className="font-bold text-gray-600">
+          Skor: <span className="text-blue-600">{score}</span>
+        </div>
+      </div>
+
+      {/* Progress Bar */}
+      <div className="w-full bg-gray-200 rounded-full h-3">
+        <div className="bg-blue-600 h-3 rounded-full transition-all" style={{ width: `${((currentIndex + 1) / questions.length) * 100}%` }}></div>
+      </div>
+
+      <div className="flex justify-between font-semibold text-gray-600">
+        <span>Soal {currentIndex + 1} dari {questions.length} ({subjectFilter})</span>
+      </div>
+
+      <div className="p-8 border rounded-2xl shadow-md bg-white">
+        <h2 className="text-2xl font-bold mb-8 text-gray-800">{currentQ.prompt}</h2>
+        
+        <div className="grid gap-4">
+          {options.map((opt: string, i: number) => {
+            let btnClass = "w-full text-left h-auto py-4 px-6 text-lg border-2 rounded-xl transition-all ";
+            if (selectedAnswer === null) btnClass += "hover:border-blue-400 border-gray-200";
+            else {
+              if (opt === currentQ.answer) btnClass += "bg-green-100 border-green-500 text-green-900 font-bold";
+              else if (opt === selectedAnswer) btnClass += "bg-red-100 border-red-500 text-red-900";
+              else btnClass += "border-gray-200 opacity-50";
+            }
+
+            return (
+              <button key={i} onClick={() => handleAnswer(opt)} disabled={selectedAnswer !== null} className={btnClass}>
+                <span className="font-bold mr-4 text-gray-400">{String.fromCharCode(65 + i)}.</span>{opt}
+              </button>
+            );
+          })}
+        </div>
+
+        {selectedAnswer !== null && (
+          <div className={`mt-8 p-5 rounded-xl border-l-4 ${selectedAnswer === currentQ.answer ? 'bg-green-50 border-green-500' : 'bg-red-50 border-red-500'}`}>
+            <h3 className={`font-bold text-lg mb-2 ${selectedAnswer === currentQ.answer ? 'text-green-700' : 'text-red-700'}`}>
+              {selectedAnswer === "WAKTU_HABIS" ? "⏰ Waktu Habis!" : (selectedAnswer === currentQ.answer ? '🎉 Jawaban Benar!' : '💡 Belum Tepat')}
+            </h3>
+            <p className="text-gray-700">
+              {selectedAnswer !== currentQ.answer && <span className="font-semibold block mb-1">Jawaban yang benar: {currentQ.answer}</span>}
+              {currentQ.explain || "Tidak ada penjelasan."}
+            </p>
+            
+            {/* Tombol Lanjut HANYA muncul jika nyawa masih ada */}
+            {lives > 0 && (
+              <button onClick={nextQuestion} className="mt-4 bg-blue-600 text-white px-6 py-2 rounded-lg font-bold hover:bg-blue-700">
+                {currentIndex + 1 === questions.length ? 'Lihat Hasil ➡️' : 'Soal Berikutnya ➡️'}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
+}
+
+export default function QuizPage() {
+  return <Suspense fallback={<div>Memuat...</div>}><QuizContent /></Suspense>;
 }
