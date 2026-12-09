@@ -1,7 +1,23 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
+
+const SUBJECTS = [
+  { value: "Matematika", label: "Matematika", emoji: "🔢", color: "var(--kid-blue)" },
+  { value: "Bahasa Indonesia", label: "Bahasa Indonesia", emoji: "📖", color: "var(--kid-pink)" },
+  { value: "English", label: "Bahasa Inggris", emoji: "🔤", color: "var(--kid-yellow)" },
+  { value: "IPAS", label: "IPAS (Sains)", emoji: "🔬", color: "var(--kid-green)" },
+  { value: "Pendidikan Pancasila", label: "Pendidikan Pancasila", emoji: "🦅", color: "var(--kid-orange)" },
+  { value: "Seni & Budaya", label: "Seni & Budaya", emoji: "🎨", color: "var(--kid-purple)" },
+];
+
+const COUNTS = [
+  { value: "5", label: "5 soal", hint: "Cepat" },
+  { value: "10", label: "10 soal", hint: "Santai" },
+  { value: "20", label: "20 soal", hint: "Seru" },
+  { value: "50", label: "50 soal", hint: "Jagoan" },
+];
 
 export default function LatihanSetup() {
   const router = useRouter();
@@ -12,57 +28,47 @@ export default function LatihanSetup() {
 
   function handleStart() {
     setLoading(true);
-    // Ini akan mengarahkan ke halaman quiz yang ada Nyawa & Timernya
-    router.push(`/analytics/quiz?subject=${subject}&count=${questionCount}&student=${studentName}`);
+    // Menuju halaman quiz yang ada Nyawa & Timernya
+    const params = new URLSearchParams({ subject, count: questionCount, student: studentName });
+    router.push(`/analytics/quiz?${params.toString()}`);
   }
 
   return (
-    <div className="p-8 max-w-4xl mx-auto mt-8">
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-gray-800">Latihan Interaktif</h1>
-        <p className="text-gray-500 mt-1">Pilih materi, atur jumlah soal, lalu jawab langsung di aplikasi.</p>
-      </div>
-
-      <div className="bg-white border rounded-xl p-6 shadow-sm space-y-6">
-        <div className="bg-blue-50 text-blue-800 p-4 rounded-lg text-sm font-medium border border-blue-100">
-          Jawaban benar dan penjelasan akan ditampilkan setelah Anda menjawab setiap soal.
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="space-y-2">
-            <label className="text-sm font-bold text-gray-700">Nama Siswa</label>
-            <input type="text" value={studentName} onChange={(e) => setStudentName(e.target.value)} className="w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Masukkan nama siswa" />
-          </div>
-
-          <div className="space-y-2">
-            <label className="text-sm font-bold text-gray-700">Mata Pelajaran</label>
-            <select value={subject} onChange={(e) => setSubject(e.target.value)} className="w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none bg-white">
-              <option value="Matematika">Matematika</option>
-              <option value="Bahasa Indonesia">Bahasa Indonesia</option>
-              <option value="English">Bahasa Inggris</option>
-              <option value="IPAS">IPAS (Sains)</option>
-              <option value="Pendidikan Pancasila">Pendidikan Pancasila</option>
-              <option value="Seni & Budaya">Seni & Budaya</option>
-            </select>
-          </div>
-
-          <div className="space-y-2">
-            <label className="text-sm font-bold text-gray-700">Jumlah Soal</label>
-            <select value={questionCount} onChange={(e) => setQuestionCount(e.target.value)} className="w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none bg-white">
-              <option value="5">5 Soal</option>
-              <option value="10">10 Soal</option>
-              <option value="20">20 Soal</option>
-              <option value="50">50 Soal</option>
-            </select>
-          </div>
-        </div>
-
-        <div className="pt-4 border-t">
-          <button onClick={handleStart} disabled={loading} className="bg-blue-600 text-white px-8 py-3 rounded-lg font-bold hover:bg-blue-700 transition flex items-center justify-center gap-2 w-full md:w-auto">
-            {loading ? "Memuat..." : "▶ Buat Latihan"}
-          </button>
+    <div className="mx-auto mt-2 max-w-4xl space-y-8 p-4 sm:p-8">
+      <div className="flex flex-wrap items-center justify-center gap-4 text-center sm:justify-start sm:text-left">
+        <span className="kid-owl text-6xl" aria-hidden>🎮</span>
+        <div>
+          <h1 className="text-3xl font-bold sm:text-4xl">Latihan Interaktif</h1>
+          <p className="mt-1 text-lg text-muted-foreground">Pilih pelajaran, pilih jumlah soal, lalu mulai!</p>
         </div>
       </div>
-    </div>
-  );
-}
+
+      {/* Nama */}
+      <div className="rounded-3xl bg-card p-6 shadow-sm">
+        <label htmlFor="nama" className="mb-2 block text-lg font-bold">1. Siapa namamu?</label>
+        <input
+          id="nama"
+          type="text"
+          value={studentName}
+          onChange={(e) => setStudentName(e.target.value)}
+          placeholder="Tulis namamu di sini"
+          className="w-full rounded-2xl border-2 border-border bg-background p-3 text-lg outline-none focus:border-primary"
+        />
+      </div>
+
+      {/* Pelajaran */}
+      <section className="rounded-3xl bg-card p-6 shadow-sm" aria-labelledby="pilih-pelajaran">
+        <h2 id="pilih-pelajaran" className="mb-5 text-lg font-bold">2. Mau belajar apa hari ini?</h2>
+        <div className="grid grid-cols-2 justify-items-center gap-x-4 gap-y-8 pb-3 sm:grid-cols-3">
+          {SUBJECTS.map((s) => {
+            const active = subject === s.value;
+            return (
+              <button
+                key={s.value}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setSubject(s.value)}
+                className="kid-bubble relative"
+                style={{ "--c": s.color, ...(active ? { transform: "scale(1.08)", outline: "4px solid var(--foreground)", outlineOffset: "4px" } : { opacity: 0.85 }) } as CSSProperties}
+              >
+                {active &&
