@@ -23,7 +23,13 @@ function QuizContent() {
 
   useEffect(() => {
     async function fetchQuestions() {
-      let query = supabase.from("questions").select("*").ilike("subject", `%${subjectFilter}%`);
+      // PERBAIKAN: Menambahkan .is("audio", null) agar hanya mengambil soal teks (tanpa audio)
+      let query = supabase
+        .from("questions")
+        .select("*")
+        .ilike("subject", `%${subjectFilter}%`)
+        .is("audio", null); 
+        
       const { data, error } = await query.limit(100);
       
       if (!error && data) {
@@ -36,7 +42,7 @@ function QuizContent() {
   }, [subjectFilter, limitCount]);
 
   if (loading) return <div className="p-8 text-center mt-10">Menyiapkan soal...</div>;
-  if (questions.length === 0) return <div className="p-8 text-center mt-10">Belum ada soal untuk mapel ini.</div>;
+  if (questions.length === 0) return <div className="p-8 text-center mt-10">Belum ada soal teks untuk mapel ini. (Soal audio telah disaring).</div>;
 
   const currentQ = questions[currentIndex];
 
