@@ -78,21 +78,27 @@ export default function DashboardPage() {
         {recentScores.length === 0 ? (
           <p className="text-gray-500 text-center py-8">Belum ada data latihan. Ayo kerjakan kuis dulu!</p>
         ) : (
-          <div className="flex items-end gap-4 h-48 pt-4">
+          <div className="flex items-end justify-between gap-2 md:gap-4 h-64 pt-8 pb-4 px-2">
             {recentScores.map((s, i) => (
-              <div key={i} className="flex-1 flex flex-col items-center gap-2 group">
-                <div className="w-full bg-gray-100 rounded-t-lg relative flex-1 flex items-end">
-                  <div 
-                    className={`w-full rounded-t-lg transition-all duration-500 ${s.score_pct >= 80 ? 'bg-green-500' : s.score_pct >= 60 ? 'bg-amber-500' : 'bg-red-500'}`}
-                    style={{ height: `${s.score_pct}%` }}
-                  ></div>
-                  {/* Tooltip Nilai */}
-                  <div className="absolute -top-8 left-1/2 -translate-x-1/2 bg-gray-800 text-white text-xs py-1 px-2 rounded opacity-0 group-hover:opacity-100 transition-opacity">
-                    {s.score_pct}%
-                  </div>
+              <div key={i} className="flex-1 flex flex-col items-center h-full justify-end gap-2 group relative">
+                {/* Tooltip Nilai */}
+                <div className="absolute -top-8 bg-gray-800 text-white text-xs py-1 px-2 rounded opacity-0 group-hover:opacity-100 transition-opacity z-10">
+                  {s.score_pct}%
                 </div>
-                <span className="text-xs font-bold text-gray-600">{s.score_pct}%</span>
-                <span className="text-[10px] text-gray-400 truncate w-full text-center" title={s.subject}>{s.subject}</span>
+                
+                {/* Batang Grafik */}
+                <div className="w-full max-w-[60px] bg-gray-100 rounded-t-md relative flex flex-col justify-end h-full">
+                  <div 
+                    className={`w-full rounded-t-md transition-all duration-1000 ease-out ${s.score_pct >= 80 ? 'bg-green-500' : s.score_pct >= 60 ? 'bg-amber-500' : 'bg-red-500'}`}
+                    style={{ height: `${Math.max(s.score_pct, 5)}%` }}
+                  ></div>
+                </div>
+                
+                {/* Label */}
+                <div className="text-center w-full">
+                  <p className="text-sm font-bold text-gray-700">{s.score_pct}%</p>
+                  <p className="text-[10px] text-gray-500 truncate w-full" title={s.subject}>{s.subject}</p>
+                </div>
               </div>
             ))}
           </div>
