@@ -9,8 +9,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "API Key Gemini belum diatur di Vercel." }, { status: 500 });
     }
 
-    // MENGGUNAKAN MODEL TERBARU: gemini-2.5-flash
-    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
+    // MENGGUNAKAN MODEL TERBARU SESUAI SARAN GOOGLE: gemini-3.5-flash-lite
+    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
