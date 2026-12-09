@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
+import { Sparkles, Loader2 } from "lucide-react";
 
 export default function GeneratorPage() {
   const [skills, setSkills] = useState<any[]>([]);
@@ -10,157 +11,157 @@ export default function GeneratorPage() {
   const [subject, setSubject] = useState("");
   const [skillCode, setSkillCode] = useState("");
   const [difficulty, setDifficulty] = useState("Mudah");
-  const [count, setCount] = useState(10);
-  
+  const [count, setCount] = useState(5);
+  const [materialText, setMaterialText] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
   const [logs, setLogs] = useState<string[]>([]);
 
-  // 1. AMBIL DAFTAR INDIKATOR DARI SUPABASE SECARA OTOMATIS
   useEffect(() => {
     async function fetchSkills() {
-      // Mengambil semua data dari tabel 'skills'
-      const { data, error } = await supabase.from("skills").select("*").order("subject", { ascending: true });
-      
-      if (!error && data && data.length > 0) {
+      const { data } = await supabase.from("skills").select("*").order("subject", { ascending: true });
+      if (data && data.length > 0) {
         setSkills(data);
-        // Set otomatis mapel pertama yang ditemukan
         setSubject(data[0].subject);
-        // Set otomatis indikator pertama yang ditemukan
-        const firstSkill = data.find(s => s.subject === data[0].subject);
-        if (firstSkill) setSkillCode(firstSkill.skill_id);
+        setSkillCode(data[0].skill_id);
       }
       setLoadingSkills(false);
     }
     fetchSkills();
   }, []);
 
-  // 2. MESIN VALIDASI KETAT (ANTI-NGACO)
-  const validateQuestion = (q: any) => {
-    if (!q.prompt || q.prompt.trim().length < 10) return false;
-    if (q.prompt.includes("[DIAGRAM]") || q.prompt.includes("Pilihan lain")) return false;
-    if (!q.answer || q.answer.trim() === "") return false;
-    
-    // Cek Duplikasi Opsi (misal A. 10 dan B. 10)
-    const opts = q.options_json || [];
-    if (opts.length > 0) {
-      const uniqueOpts = new Set(opts.map((o: string) => o.toLowerCase().trim()));
-      if (uniqueOpts.size !== opts.length) return false;
-      
-      // Cek apakah jawaban benar-benar ada di dalam opsi
-      if (!opts.some((o: string) => o.toLowerCase().trim() === q.answer.toLowerCase().trim())) return false;
+  const generateWithAI = async () => {
+    if (!materialText.trim()) {
+      alert("Masukkan materi teks terlebih dahulu.");
+      return;
     }
-    return true;
-  };
 
-  // 3. PROSES GENERATOR
-  const generateQuestions = async () => {
     setIsGenerating(true);
-    setLogs([]);
-    setLogs(prev => [...prev, "⏳ Memulai proses generator..."]);
-    setLogs(prev => [...prev, `🎯 Target: ${count} soal untuk ${skillCode} (${difficulty})`]);
+    setLogs(["⏳ Menghubungi Gemini AI..."]);
 
-    // Ambil soal dari database berdasarkan Indikator
-    const { data: existing, error } = await supabase
-      .from("questions")
-      .select("*")
-      .eq("skill_id", skillCode)
-      .limit(200);
-
-    if (error || !existing) {
-      setLogs(prev => [...prev, "❌ Gagal mengambil data dari database."]);
+    // PERHATIKAN: Menggunakan GEMINI_API_KEY
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      setLogs(["❌ API Key Gemini belum diatur di Vercel. Pastikan namanya GEMINI_API_KEY."]);
       setIsGenerating(false);
       return;
     }
 
-    setLogs(prev => [...prev, `📚 Menemukan ${existing.length} soal mentah di database untuk indikator ${skillCode}.`]);
-
-    // Saring dengan validator ketat
-    const validQuestions = existing.filter(validateQuestion);
-    const rejectedCount = existing.length - validQuestions.length;
+    const prompt = `Anda adalah guru SD kelas 2. Buatkan ${count} soal pilihan ganda (MCQ) tentang "${subject}" dengan indikator "${skillCode}". 
+    Tingkat kesulitan: ${difficulty}.
+    Berdasarkan materi berikut: "${materialText}".
     
-    setLogs(prev => [...prev, `🗑️ Membuang ${rejectedCount} soal yang ambigu, duplikat, atau tidak valid.`]);
-    setLogs(prev => [...prev, `✅ Lolos validasi: ${validQuestions.length} soal.`]);
+    Keluarkan HANYA format JSON array seperti ini (tanpa teks lain):
+    [{"q_type":"MCQ","difficulty":"${difficulty}","prompt":"...","options":["A","B","C","D"],"answer":"...","explain":"..."}]`;
 
-    if (validQuestions.length === 0) {
-      setLogs(prev => [...prev, "⚠️ Tidak ada soal valid untuk kriteria ini. Silakan cek database Anda."]);
+    try {
+      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }]
+        })
+      });
+
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error?.message || "Gagal menghubungi Gemini");
+
+      const aiText = data.candidates[0].content.parts[0].text;
+      const jsonMatch = aiText.match(/\[[\s\S]*\]/);
+      if (!jsonMatch) throw new Error("Format dari AI tidak valid.");
+      
+      const generatedQuestions = JSON.parse(jsonMatch[0]);
+      setLogs(prev => [...prev, `✅ AI berhasil membuat ${generatedQuestions.length} soal.`]);
+      setLogs(prev => [...prev, `⏳ Menyimpan ke database...`]);
+
+      const payload = generatedQuestions.map((q: any, i: number) => ({
+        id: `AI-${Date.now()}-${i}`,
+        skill_id: skillCode,
+        subject: subject,
+        q_type: "MCQ",
+        difficulty: q.difficulty || difficulty,
+        prompt: q.prompt,
+        options_json: q.options,
+        answer: q.answer,
+        explain: q.explain
+      }));
+
+      const { error } = await supabase.from("questions").insert(payload);
+      if (error) throw error;
+
+      setLogs(prev => [...prev, `🎉 SUKSES! ${payload.length} soal baru telah ditambahkan.`]);
+      setMaterialText("");
+    } catch (error: any) {
+      setLogs(prev => [...prev, `❌ Error: ${error.message}`]);
+    } finally {
       setIsGenerating(false);
-      return;
     }
-
-    setLogs(prev => [...prev, `🚀 Siap! Silakan buka menu "Latihan Interaktif" dan pilih mapel ${subject}.`]);
-    setIsGenerating(false);
   };
 
-  // Daftar Mapel Unik (diambil dari database)
   const uniqueSubjects = [...new Set(skills.map((s) => s.subject))];
-  // Daftar Indikator berdasarkan Mapel yang dipilih
   const filteredSkills = skills.filter((s) => s.subject === subject);
 
-  if (loadingSkills) return <div className="p-8 text-center mt-10">Memuat data indikator dari database...</div>;
+  if (loadingSkills) return <div className="p-8 text-center">Memuat data...</div>;
 
   return (
     <div className="p-8 max-w-4xl mx-auto mt-8 space-y-8">
       <div>
-        <h1 className="text-3xl font-bold text-gray-800">Generator Soal Cerdas</h1>
-        <p className="text-gray-500 mt-1">Buat soal baru dengan indikator yang ketat dan bebas dari soal ngaco.</p>
+        <h1 className="text-3xl font-bold text-gray-800 flex items-center gap-2">
+          <Sparkles className="text-blue-600" /> Generator Soal AI (Gemini)
+        </h1>
+        <p className="text-gray-500 mt-1">Buat soal baru dari teks materi menggunakan kecerdasan buatan.</p>
       </div>
 
       <div className="bg-white border rounded-xl p-6 shadow-sm space-y-6">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* Pilih Mapel Otomatis dari Database */}
           <div className="space-y-2">
-            <label className="text-sm font-bold text-gray-700">Mata Pelajaran (Dari Database)</label>
-            <select 
-              value={subject} 
-              onChange={(e) => {
-                setSubject(e.target.value);
-                // Reset indikator ke yang pertama saat mapel berubah
-                const firstSkill = skills.find(s => s.subject === e.target.value);
-                if (firstSkill) setSkillCode(firstSkill.skill_id);
-              }} 
-              className="w-full p-3 border rounded-lg bg-white"
-            >
+            <label className="text-sm font-bold text-gray-700">Mata Pelajaran</label>
+            <select value={subject} onChange={(e) => {
+              setSubject(e.target.value);
+              const first = skills.find(s => s.subject === e.target.value);
+              if (first) setSkillCode(first.skill_id);
+            }} className="w-full p-3 border rounded-lg bg-white">
               {uniqueSubjects.map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
           </div>
 
-          {/* Pilih Indikator Otomatis dari Database */}
           <div className="space-y-2">
-            <label className="text-sm font-bold text-gray-700">Keterampilan / Indikator</label>
-            <select 
-              value={skillCode} 
-              onChange={(e) => setSkillCode(e.target.value)} 
-              className="w-full p-3 border rounded-lg bg-white"
-            >
-              {filteredSkills.map((s) => (
-                <option key={s.skill_id} value={s.skill_id}>{s.skill_id} - {s.name}</option>
-              ))}
+            <label className="text-sm font-bold text-gray-700">Indikator Soal</label>
+            <select value={skillCode} onChange={(e) => setSkillCode(e.target.value)} className="w-full p-3 border rounded-lg bg-white">
+              {filteredSkills.map((s) => <option key={s.skill_id} value={s.skill_id}>{s.skill_id} - {s.name}</option>)}
             </select>
           </div>
 
-          {/* Tingkat Kesulitan */}
           <div className="space-y-2">
             <label className="text-sm font-bold text-gray-700">Tingkat Kesulitan</label>
-            <select value={difficulty} onChange={(e) => setDifficulty(e.target.value)} className="w-full p-3 border rounded-lg bg-white">
-              <option value="Mudah">Mudah (Dasar)</option>
-              <option value="Sedang">Sedang (Menengah)</option>
-              <option value="HOTS">HOTS (Penalaran)</option>
+            <select value={difficulty} onChange={(e) => setDifficulty(e.target.value)} className="w-full p-3 rounded-lg bg-white border">
+              <option value="Mudah">Mudah</option>
+              <option value="Sedang">Sedang</option>
+              <option value="HOTS">HOTS</option>
             </select>
           </div>
 
-          {/* Jumlah Soal */}
           <div className="space-y-2">
-            <label className="text-sm font-bold text-gray-700">Target Jumlah Soal</label>
+            <label className="text-sm font-bold text-gray-700">Jumlah Soal</label>
             <input type="number" value={count} onChange={(e) => setCount(parseInt(e.target.value))} className="w-full p-3 border rounded-lg" />
           </div>
         </div>
 
-        <button onClick={generateQuestions} disabled={isGenerating} className="w-full bg-blue-600 text-white py-3 rounded-lg font-bold hover:bg-blue-700 disabled:opacity-50">
-          {isGenerating ? "⏳ Sedang Memproses..." : "✨ Generate & Uji Validasi"}
+        <div className="space-y-2">
+          <label className="text-sm font-bold text-gray-700">Materi Teks (Tempel hasil OCR atau ketik manual)</label>
+          <textarea 
+            value={materialText} 
+            onChange={(e) => setMaterialText(e.target.value)} 
+            rows={5} 
+            className="w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500"
+            placeholder="Contoh: Penjumlahan adalah proses menggabungkan dua bilangan. 5 + 3 = 8..."
+          ></textarea>
+        </div>
+
+        <button onClick={generateWithAI} disabled={isGenerating} className="w-full bg-blue-600 text-white py-3 rounded-lg font-bold hover:bg-blue-700 disabled:opacity-50 flex justify-center items-center gap-2">
+          {isGenerating ? <><Loader2 className="animate-spin" /> Memproses AI...</> : "✨ Generate Soal dengan AI"}
         </button>
       </div>
 
-      {/* Log Terminal */}
       {logs.length > 0 && (
         <div className="bg-gray-900 text-green-400 p-6 rounded-xl font-mono text-sm space-y-2 shadow-lg">
           <h3 className="text-white font-bold mb-4 border-b border-gray-700 pb-2">Terminal Log</h3>
