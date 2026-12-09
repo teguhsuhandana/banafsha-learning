@@ -7,7 +7,7 @@ import {
   LibraryIcon,
   HistoryIcon,
   SparklesIcon,
-  PrinterIcon, // Ikon baru untuk Generator Cetak
+  PrinterIcon,
 } from "lucide-react"
 
 import { BRAND } from "@/config/brand"
@@ -28,7 +28,7 @@ export const NAV: NavGroup[] = [
       { title: "Data Siswa", href: "/users", icon: UsersIcon, shortcut: "u" },
       { title: "Riwayat Belajar", href: "/history", icon: HistoryIcon, shortcut: "h" }, 
       { title: "Generator Soal", href: "/generator", icon: SparklesIcon, shortcut: "g" },
-      // { title: "Generator Cetak", href: "/print", icon: PrinterIcon, shortcut: "p" }, (Kita aktifkan nanti)
+      { title: "Generator Cetak", href: "/print", icon: PrinterIcon, shortcut: "p" },
     ],
   },
 ]
