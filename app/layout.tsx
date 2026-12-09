@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next"
-import { Hanken_Grotesk, JetBrains_Mono } from "next/font/google"
+import { Fredoka, Hanken_Grotesk, JetBrains_Mono } from "next/font/google"
 import { NuqsAdapter } from "nuqs/adapters/next/app"
 
 import "./globals.css"
@@ -14,6 +14,8 @@ import { CustomizerScript } from "@/kit/customizer/customizer-script"
 import { QueryProvider } from "@/kit/data/query-provider"
 import { cn } from "@/lib/utils"
 
+// Fredoka: huruf bulat dan ramah anak. Hanken tetap jadi cadangan.
+const fredoka = Fredoka({ subsets: ["latin"], variable: "--font-fredoka" })
 const hanken = Hanken_Grotesk({ subsets: ["latin"], variable: "--font-hanken" })
 const mono = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-mono" })
 
@@ -21,21 +23,20 @@ const isDemo = process.env.DEMO_BUILD === "1"
 
 export const metadata: Metadata = {
   title: { default: "BANAFSHA", template: "%s · BANAFSHA" },
-  description: "BANAFSHA, a free admin dashboard built with shadcn/ui, Base UI and Next.js.",
-  // The public demo must never compete with the template's page on shadcnstore.com.
+  description: "BANAFSHA Learning Centre: tempat belajar yang seru dan berwarna untuk anak.",
   robots: isDemo ? { index: false, follow: true } : undefined,
 }
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f4f6f9" },
+    { media: "(prefers-color-scheme: light)", color: "#bfeaff" },
     { media: "(prefers-color-scheme: dark)", color: "#10141c" },
   ],
 }
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" suppressHydrationWarning className={cn("antialiased", hanken.variable, mono.variable, "font-sans")}>
+    <html lang="id" suppressHydrationWarning className={cn("antialiased", fredoka.variable, hanken.variable, mono.variable, "font-sans")}>
       <head>
         <CustomizerScript theme={THEME} />
       </head>
