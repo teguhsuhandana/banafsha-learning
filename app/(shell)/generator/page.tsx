@@ -5,6 +5,7 @@ import { supabase } from "@/lib/supabase";
 import { Loader2 } from "lucide-react";
 import { isGoodQuestion, normalizeText, questionKey } from "@/lib/question-pool";
 import { AUTO_KINDS, makeBatch } from "@/lib/auto-questions";
+import { downloadTable } from "@/lib/backup";
 import {
   SYSTEM_GENERIC,
   SYSTEM_SOLVER,
@@ -165,6 +166,16 @@ export default function GeneratorPage() {
       log("❌ " + (error?.message || "Terjadi kesalahan."));
     } finally {
       setIsGenerating(false);
+    }
+  };
+
+  const backup = async (table: string, file: string) => {
+    setLogs(["⏳ Menyiapkan cadangan " + table + "..."]);
+    try {
+      const n = await downloadTable(table, file);
+      log(n > 0 ? "✅ " + n + " baris diunduh ke " + file : "Tabel " + table + " masih kosong.");
+    } catch (e: any) {
+      log("❌ " + (e?.message || "Gagal membuat cadangan."));
     }
   };
 
@@ -354,6 +365,16 @@ export default function GeneratorPage() {
           </button>
         </div>
       )}
+
+      <div className="space-y-3 rounded-3xl bg-card p-6 shadow-sm">
+        <h2 className="text-xl font-bold">💾 Cadangan Data</h2>
+        <p className="text-sm text-muted-foreground">Unduh salinan data ke komputer. Lakukan sebulan sekali dan simpan di Google Drive.</p>
+        <div className="flex flex-wrap gap-2">
+          <button onClick={() => backup("questions", "cadangan-soal.csv")} className="rounded-full bg-secondary px-5 py-2 font-bold text-secondary-foreground hover:opacity-90">⬇️ Bank Soal</button>
+          <button onClick={() => backup("quiz_attempts", "cadangan-riwayat.csv")} className="rounded-full bg-secondary px-5 py-2 font-bold text-secondary-foreground hover:opacity-90">⬇️ Riwayat Latihan</button>
+          <button onClick={() => backup("question_results", "cadangan-hasil-per-soal.csv")} className="rounded-full bg-secondary px-5 py-2 font-bold text-secondary-foreground hover:opacity-90">⬇️ Hasil per Soal</button>
+        </div>
+      </div>
 
       {logs.length > 0 && (
         <div className="space-y-2 rounded-3xl bg-gray-900 p-6 font-mono text-sm text-green-400 shadow-lg">

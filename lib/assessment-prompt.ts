@@ -1,4 +1,4 @@
-// Ringkasan "Master Prompt V3" untuk generator soal BANAFSHA (Matematika Kelas II, Bahasa Inggris Kelas III).
+// Ringkasan "Master Prompt V3" untuk generator soal BANAFSHA (Matematika Kelas II, Bahasa Inggris (level kelas 2)).
 // Batas materi diambil dari Master Prompt V3 bagian 2.2 dan 2.3.
 
 export type Scope = { id: string; subject: string; label: string; text: string; maxNumber?: number };
@@ -18,18 +18,14 @@ export const SCOPES: Scope[] = [
     text: "Membandingkan berat (lebih berat, lebih ringan, sama berat, paling); satuan tidak baku; jam tepat (ditulis seperti 03.00); lebih lama dan lebih sebentar." },
   { id: "MAT-B7", subject: "Matematika", label: "Bab 7: Bilangan sampai 100", maxNumber: 100,
     text: "Membilang, membaca, menulis sampai 100; puluhan dan satuan; estimasi; membandingkan dan mengurutkan bilangan." },
-  { id: "ENG-C1", subject: "English", label: "Chapter 1: My Self",
-    text: "Greetings, my name, age, favorite activity, numbers 1-10." },
-  { id: "ENG-C2", subject: "English", label: "Chapter 2: My Family",
-    text: "brother, father, grandmother, mother, sister; who is he/she; where are you from; places of origin." },
-  { id: "ENG-C3", subject: "English", label: "Chapter 3: Family Activities at Home",
-    text: "cooking, mopping the floor, washing the dishes, sweeping the floor, making the bed, gardening; parts of the house." },
-  { id: "ENG-C4", subject: "English", label: "Chapter 4: My School",
-    text: "classroom, library, canteen, in front of, between; there is / there are; is there." },
-  { id: "ENG-C5", subject: "English", label: "Chapter 5: My Classroom",
-    text: "desk, whiteboard, pencil, eraser, in, under, his, her, red; what is this, whose." },
-  { id: "ENG-C6", subject: "English", label: "Chapter 6: My Teacher",
-    text: "librarian, school principal, teacher, kind, patient; who is he/she; what is he/she like." },
+  { id: "ENG-K2-1", subject: "English", label: "Greetings & My Self",
+    text: "Hi, hello; I am...; my name is...; How old are you? I am ... years old; numbers 1-10." },
+  { id: "ENG-K2-2", subject: "English", label: "My Family",
+    text: "brother, father, grandmother, mother, sister; This is my family; He/She is my...; Who is he/she?; Where are you from? I am from Malang." },
+  { id: "ENG-K2-3", subject: "English", label: "My Classroom Things",
+    text: "desk, whiteboard, pencil, eraser; What is this? This is a ...; Where is the pencil? It is in the pencil case." },
+  { id: "ENG-K2-4", subject: "English", label: "Colors & Numbers (warna dasar)",
+    text: "red, blue, yellow, green; numbers 1-10; What color is this? It is red. (warna selain red adalah tambahan di luar buku)" },
 ];
 
 export function scopesFor(subject: string): Scope[] {
@@ -46,8 +42,8 @@ ATURAN:
 5. Pakai hanya materi dan kosakata di "BATAS MATERI". Jangan mengarang isi materi, halaman, atau sumber.
 6. Hitung ulang jawaban dari awal secara mandiri, tulis di "recomputed_answer". Jika hasilnya berbeda dari "answer", status REJECTED.
 MATEMATIKA: angka di dalam soal, setiap langkah hitung, dan hasilnya tidak boleh melebihi batas bab. Soal cerita memuat tokoh/benda, data, dan pertanyaan yang jelas; satuan konsisten.
-BAHASA INGGRIS: hanya kosakata dan ungkapan di batas materi; dialog alami; tanpa tata bahasa di luar cakupan (simple past, plural tidak beraturan). Kalimat soal sangat singkat; penjelasan boleh berbahasa Indonesia.
-KONFLIK SUMBER: jangan memakai asal ibu Pipit (sumber bertentangan: Cianjur/Bandung); kepala sekolah Ibu Woro memakai "she"; jangan memakai "Math teacher". Jika ragu pada fakta, status NEEDS_REVIEW.
+BAHASA INGGRIS (level pemula, siswa kelas 2): hanya kosakata dan ungkapan di batas materi; kalimat soal sangat singkat (maksimal 8 kata); tanpa tata bahasa lain (simple past, present continuous, there is/are). Penjelasan boleh berbahasa Indonesia.
+Jika ragu pada fakta, status NEEDS_REVIEW.
 STATUS: READY hanya jika semua pemeriksaan lulus; NEEDS_REVIEW jika ragu atau kunci tidak bisa dibuktikan; REJECTED jika jawaban salah, ambigu, atau di luar batas materi.
 Keluarkan HANYA JSON array yang valid. Tanpa Markdown dan tanpa komentar.`;
 

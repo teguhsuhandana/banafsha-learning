@@ -97,7 +97,9 @@ export function QuestionVisual({ visual }: { visual: unknown }) {
   const v = parseVisual(visual);
   if (!v) return null;
   let body: React.ReactNode = null;
-  if (v.t === "count") {
+  if (v.t === "image" && typeof v.src === "string") {
+    body = <img src={v.src} alt={String(v.alt ?? "Gambar soal")} className="max-h-48 rounded-2xl" />;
+  } else if (v.t === "count") {
     body = (
       <div className="flex max-w-md flex-wrap justify-center gap-2 text-4xl" role="img" aria-label={"Gambar " + v.n + " benda"}>
         {Array.from({ length: Number(v.n) || 0 }, (_, i) => (
@@ -148,10 +150,20 @@ export function QuestionVisual({ visual }: { visual: unknown }) {
 export function AudioButton({ text, maxPlays = 2 }: { text: string; maxPlays?: number }) {
   const [plays, setPlays] = useState(0);
   const [speaking, setSpeaking] = useState(false);
-  const supported = typeof window !== "undefined" && "speechSynthesis" in window;
+  const isUrl = /^https?:\/\//i.test(text);
+  const supported = isUrl || (typeof window !== "undefined" && "speechSynthesis" in window);
 
   function play() {
     if (!supported || plays >= maxPlays) return;
+    if (isUrl) {
+      const clip = new Audio(text);
+      clip.onended = () => setSpeaking(false);
+      clip.onerror = () => setSpeaking(false);
+      setSpeaking(true);
+      setPlays((p) => p + 1);
+      clip.play().catch(() => setSpeaking(false));
+      return;
+    }
     const synth = window.speechSynthesis;
     synth.cancel();
     const utter = new SpeechSynthesisUtterance(text);
@@ -176,11 +188,59 @@ export function AudioButton({ text, maxPlays = 2 }: { text: string; maxPlays?: n
         type="button"
         onClick={play}
         disabled={left <= 0 || speaking}
-        className="flex items-center gap-3 rounded-full bg-primary px-8 py-4 text-xl font-bold text-primary-foreground shadow-[0_6px_0] shadow-primary/50 transition hover:-translate-y-0.5 disabled:opacity-50"
+        className="flex items-center gap-3 rounded-full bg-primary px-8 py-4 text-lg font-bold text-primary-foreground shadow-[0_6px_0] shadow-primary/50 transition hover:-translate-y-0.5 disabled:opacity-50"
       >
-        <span className="text-3xl" aria-hidden="true">{speaking ? "🔊" : "🔈"}</span>
+        <span className="text-2xl" aria-hidden="true">{speaking ? "🔊" : "🔈"}</span>
         {left > 0 ? "Dengarkan (sisa " + left + "x)" : "Suara sudah dua kali"}
       </button>
+    </div>
+  );
+}
+
+/** Latihan mengucapkan (tanpa nilai): mikrofon mendengar anak, lalu dibandingkan dengan kata target. */
+export function SpeakPractice({ target }: { target: string }) {
+  const [heard, setHeard] = useState<string | null>(null);
+  const [listening, setListening] = useState(false);
+  const Recognition: any = typeof window !== "undefined" ? (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition : null;
+  if (!Recognition || /^https?:\/\//i.test(target)) return null;
+
+  const clean = (s: string) => s.toLowerCase().replace(/[^a-z\s]/g, "").replace(/\s+/g, " ").trim();
+
+  function start() {
+    const rec = new Recognition();
+    rec.lang = "en-US";
+    rec.interimResults = false;
+    rec.maxAlternatives = 3;
+    rec.onresult = (e: any) => {
+      const alts: string[] = Array.from(e.results[0] as ArrayLike<any>).map((a: any) => String(a.transcript));
+      setHeard(alts.join(" | "));
+    };
+    rec.onend = () => setListening(false);
+    rec.onerror = () => {
+      setListening(false);
+      setHeard("");
+    };
+    setHeard(null);
+    setListening(true);
+    rec.start();
+  }
+
+  let verdict = "";
+  if (heard !== null) {
+    const goal = clean(target);
+    const alts = heard.split(" | ").map(clean);
+    if (alts.includes(goal)) verdict = "✅ Bagus sekali!";
+    else if (heard === "") verdict = "Tidak terdengar. Coba lagi ya.";
+    else if (alts.some((a) => goal.split(" ").filter((w) => a.split(" ").includes(w)).length >= Math.ceil(goal.split(" ").length / 2))) verdict = "👍 Hampir benar!";
+    else verdict = "🔁 Ayo coba lagi.";
+  }
+
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+      <button type="button" onClick={start} disabled={listening} className="rounded-full bg-secondary px-4 py-1 font-bold text-secondary-foreground disabled:opacity-60">
+        {listening ? "🎤 Mendengarkan..." : "🎤 Ucapkan: " + target}
+      </button>
+      {heard !== null && <span className="font-medium">{verdict}</span>}
     </div>
   );
 }

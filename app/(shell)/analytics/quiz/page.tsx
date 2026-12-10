@@ -4,8 +4,8 @@ import { useEffect, useState, Suspense, useRef } from "react";
 import { supabase } from "@/lib/supabase";
 import { useSearchParams, useRouter } from "next/navigation";
 import { Heart, Timer, XCircle, CheckCircle2 } from "lucide-react";
-import { AudioButton, QuestionVisual } from "@/components/kid/question-media";
-import { dedupeByPrompt, isGoodQuestion, parseOptions, pickFresh, shuffle } from "@/lib/question-pool";
+import { AudioButton, QuestionVisual, SpeakPractice } from "@/components/kid/question-media";
+import { dedupeByPrompt, isBeyondBook, isGoodQuestion, parseOptions, pickFresh, shuffle } from "@/lib/question-pool";
 
 function QuizContent() {
   const router = useRouter();
@@ -14,6 +14,7 @@ function QuizContent() {
   const subjectFilter = searchParams.get("subject") || "Matematika";
   const limitCount = parseInt(searchParams.get("count") || "10");
   const studentName = searchParams.get("student") || "Siswa";
+  const level = searchParams.get("level") || "buku";
 
   const [questions, setQuestions] = useState<any[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -48,6 +49,12 @@ function QuizContent() {
       let pool = dedupeByPrompt(all.filter(isGoodQuestion));
       if (pool.length === 0) pool = dedupeByPrompt(all);
 
+      // Matematika: secara bawaan hanya soal sesuai buku Kelas II (tambah/kurang sampai 20).
+      if (subjectFilter === "Matematika" && level !== "semua") {
+        const inBook = pool.filter((q) => !isBeyondBook(q));
+        if (inBook.length > 0) pool = inBook;
+      }
+
       // Ingat soal yang sudah pernah muncul di perangkat ini.
       const storeKey = "banafsha-seen:" + studentName + ":" + subjectFilter;
       let seen: string[] = [];
@@ -74,7 +81,7 @@ function QuizContent() {
       setLoading(false);
     }
     fetchQuestions();
-  }, [subjectFilter, limitCount]);
+  }, [subjectFilter, limitCount, level]);
 
   useEffect(() => {
     if (selectedAnswer === null && !isFinished && !isGameOver && questions.length > 0) {
@@ -105,6 +112,16 @@ function QuizContent() {
           score_pct: Math.round((score / (totalDikerjakan || questions.length)) * 100) || 0,
           duration_sec: 0,
         });
+        // Hasil per soal (untuk rincian materi di Riwayat Belajar). Diabaikan bila tabelnya belum dibuat.
+        await supabase.from("question_results").insert(
+          history.map((h) => ({
+            student_name: studentName,
+            subject: subjectFilter,
+            skill_id: h.skillId,
+            question_id: h.questionId,
+            is_correct: h.isCorrect,
+          })),
+        );
 
         const wrongAnswers = history.filter(h => !h.isCorrect);
         if (wrongAnswers.length > 0) {
@@ -148,6 +165,8 @@ function QuizContent() {
       userAnswer: "Waktu Habis",
       correctAnswer: currentQ.answer,
       isCorrect: false,
+      skillId: currentQ.skill_id ?? null,
+      questionId: currentQ.id ?? null,
       explain: currentQ.explain || "Tidak ada penjelasan."
     }]);
 
@@ -176,6 +195,8 @@ function QuizContent() {
       userAnswer: option,
       correctAnswer: currentQ.answer,
       isCorrect: isCorrect,
+      skillId: currentQ.skill_id ?? null,
+      questionId: currentQ.id ?? null,
       explain: currentQ.explain || "Tidak ada penjelasan."
     }]);
   }
@@ -240,81 +261,83 @@ function QuizContent() {
     );
   }
 
-  const options = currentQ.options_json && currentQ.options_json.length > 0 
-    ? currentQ.options_json 
+  const options: string[] = currentQ.options_json && currentQ.options_json.length > 0
+    ? currentQ.options_json
     : [currentQ.answer, "Pilihan A", "Pilihan B", "Pilihan C"].sort(() => Math.random() - 0.5);
+  const answered = selectedAnswer !== null;
+  const isRight = selectedAnswer === currentQ.answer;
+  const shortOptions = options.every((o) => String(o).length <= 14);
 
   return (
-    <div className="p-8 max-w-3xl mx-auto space-y-6 mt-4">
-      <div className="flex justify-between items-center bg-card p-4 rounded-3xl shadow-sm border">
-        <div className="flex items-center gap-2">
-          <span className="font-bold text-muted-foreground">Nyawa:</span>
-          <div className="flex gap-1">
-            {[0, 1, 2].map((i) => (
-              <Heart key={i} size={24} className={i < lives ? "fill-red-500 text-red-500" : "text-muted-foreground"} />
-            ))}
-          </div>
+    <div className="mx-auto max-w-2xl space-y-3 pb-48 sm:px-4">
+      <div className="flex items-center justify-between rounded-2xl bg-card px-3 py-2 shadow-sm">
+        <div className="flex gap-1" aria-label="Nyawa">
+          {[0, 1, 2].map((i) => (
+            <Heart key={i} size={22} className={i < lives ? "fill-red-500 text-red-500" : "text-muted-foreground"} />
+          ))}
         </div>
-        
-        <div className={`flex items-center gap-2 font-bold text-xl ${timeLeft <= 10 ? 'text-red-600 animate-pulse' : 'text-primary'}`}>
-          <Timer size={24} />
+        <div className={`flex items-center gap-1 text-lg font-bold ${timeLeft <= 10 ? "animate-pulse text-red-600" : "text-primary"}`}>
+          <Timer size={20} />
           <span>{timeLeft}s</span>
         </div>
-
         <div className="font-bold text-muted-foreground">
-          Skor: <span className="text-primary">{score}</span>
+          ⭐ <span className="text-primary">{score}</span>
         </div>
       </div>
 
-      <div className="w-full bg-muted rounded-full h-3">
-        <div className="bg-primary text-primary-foreground h-3 rounded-full transition-all" style={{ width: `${((currentIndex + 1) / questions.length) * 100}%` }}></div>
+      <div className="flex items-center gap-3">
+        <div className="h-2.5 flex-1 rounded-full bg-muted">
+          <div className="h-2.5 rounded-full bg-primary transition-all duration-500" style={{ width: `${((currentIndex + 1) / questions.length) * 100}%` }} />
+        </div>
+        <span className="text-sm font-bold text-muted-foreground">{currentIndex + 1}/{questions.length}</span>
       </div>
 
-      <div className="flex justify-between font-semibold text-muted-foreground">
-        <span>Soal {currentIndex + 1} dari {questions.length} ({subjectFilter})</span>
-      </div>
-
-      <div className="p-8 border rounded-2xl shadow-md bg-card">
-        {currentQ.visual ? <QuestionVisual visual={currentQ.visual} /> : null}
+      <div className="rounded-3xl bg-card p-4 shadow-md sm:p-6">
+        {currentQ.visual ? <div className="[&_svg]:max-h-32 [&_.text-4xl]:text-3xl"><QuestionVisual visual={currentQ.visual} /></div> : null}
         {currentQ.audio ? <AudioButton key={currentQ.id} text={String(currentQ.audio)} /> : null}
-        <h2 className="text-2xl font-bold mb-8 text-foreground">{currentQ.prompt}</h2>
-        
-        <div className="grid gap-4">
-          {options.map((opt: string, i: number) => {
-            let btnClass = "w-full text-left h-auto py-4 px-6 text-lg border-2 rounded-3xl transition-all ";
-            if (selectedAnswer === null) btnClass += "hover:border-primary border-border";
-            else {
-              if (opt === currentQ.answer) btnClass += "bg-green-100 border-green-500 text-green-900 font-bold";
-              else if (opt === selectedAnswer) btnClass += "bg-red-100 border-red-500 text-red-900";
-              else btnClass += "border-border opacity-50";
-            }
+        <h2 className="mb-4 text-lg font-bold leading-snug text-foreground sm:text-2xl">{currentQ.prompt}</h2>
 
+        <div className={`grid gap-2 ${shortOptions ? "grid-cols-2" : "sm:grid-cols-2"}`}>
+          {options.map((opt, idx) => {
+            const letter = String.fromCharCode(65 + idx);
+            let style = "border-2 border-border bg-card hover:border-primary";
+            if (answered) {
+              if (opt === currentQ.answer) style = "border-2 border-green-500 bg-green-100 text-green-900";
+              else if (opt === selectedAnswer) style = "border-2 border-red-500 bg-red-100 text-red-900";
+              else style = "border-2 border-border bg-card opacity-50";
+            }
             return (
-              <button key={i} onClick={() => handleAnswer(opt)} disabled={selectedAnswer !== null} className={btnClass}>
-                <span className="font-bold mr-4 text-muted-foreground">{String.fromCharCode(65 + i)}.</span>{opt}
+              <button
+                key={idx}
+                disabled={answered}
+                onClick={() => handleAnswer(opt)}
+                className={`flex items-center gap-2 rounded-2xl p-3 text-left text-base font-medium transition active:scale-[0.98] sm:text-lg ${style}`}
+              >
+                <span className="font-bold text-muted-foreground">{letter}.</span>
+                <span>{opt}</span>
               </button>
             );
           })}
         </div>
+      </div>
 
-        {selectedAnswer !== null && (
-          <div className={`mt-8 p-5 rounded-3xl border-l-4 ${selectedAnswer === currentQ.answer ? 'bg-green-50 border-green-500' : 'bg-red-50 border-red-500'}`}>
-            <h3 className={`font-bold text-lg mb-2 ${selectedAnswer === currentQ.answer ? 'text-green-700' : 'text-red-700'}`}>
-              {selectedAnswer === "WAKTU_HABIS" ? "⏰ Waktu Habis!" : (selectedAnswer === currentQ.answer ? '🎉 Jawaban Benar!' : '💡 Belum Tepat')}
-            </h3>
-            <p className="text-foreground">
-              {selectedAnswer !== currentQ.answer && <span className="font-semibold block mb-1">Jawaban yang benar: {currentQ.answer}</span>}
-              {currentQ.explain || "Tidak ada penjelasan."}
+      {answered && (
+        <div className="fixed inset-x-0 bottom-0 z-40 p-3">
+          <div className={`mx-auto max-w-2xl rounded-3xl border-t-4 p-4 shadow-2xl ${isRight ? "border-green-500 bg-green-100 text-green-950" : "border-red-500 bg-red-100 text-red-950"}`}>
+            <p className="text-lg font-bold">
+              {selectedAnswer === "WAKTU_HABIS" ? "⏰ Waktu habis!" : isRight ? "🎉 Jawaban Benar!" : "❌ Belum tepat"}
+              {!isRight && <span className="ms-2 text-base font-semibold">Jawaban benar: {currentQ.answer}</span>}
             </p>
-            
+            <p className="mt-1 line-clamp-2 text-sm">{currentQ.explain || "Tidak ada penjelasan."}</p>
+            {currentQ.audio ? <SpeakPractice target={String(currentQ.audio)} /> : null}
             {lives > 0 && (
-              <button onClick={nextQuestion} className="mt-4 bg-primary text-primary-foreground text-white px-6 py-2 rounded-2xl font-bold hover:opacity-90">
-                {currentIndex + 1 === questions.length ? 'Lihat Hasil ➡️' : 'Soal Berikutnya ➡️'}
+              <button onClick={nextQuestion} className="mt-3 w-full rounded-full bg-primary py-3 text-lg font-bold text-primary-foreground shadow-[0_4px_0] shadow-primary/50 active:translate-y-0.5">
+                {currentIndex + 1 < questions.length ? "Lanjut ➡️" : "Lihat Hasil 🏁"}
               </button>
             )}
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

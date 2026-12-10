@@ -18,6 +18,9 @@ export type AutoQuestion = {
 export type AutoKind = { id: string; subject: "Matematika" | "English"; label: string };
 
 export const AUTO_KINDS: AutoKind[] = [
+  { id: "add20", subject: "Matematika", label: "Tambah sampai 20 (sesuai buku)" },
+  { id: "sub20", subject: "Matematika", label: "Kurang sampai 20 (sesuai buku)" },
+  { id: "story20", subject: "Matematika", label: "Soal cerita tambah/kurang sampai 20" },
   { id: "count", subject: "Matematika", label: "Menghitung benda pada gambar" },
   { id: "fraction", subject: "Matematika", label: "Pecahan 1/2 dan 1/4 (gambar)" },
   { id: "clock", subject: "Matematika", label: "Membaca jam tepat (gambar)" },
@@ -25,6 +28,7 @@ export const AUTO_KINDS: AutoKind[] = [
   { id: "shape", subject: "Matematika", label: "Mengenal bangun datar (gambar)" },
   { id: "pictogram", subject: "Matematika", label: "Diagram gambar (piktogram)" },
   { id: "eng_count", subject: "English", label: "How many...? (gambar, angka 1-10)" },
+  { id: "eng_color", subject: "English", label: "What color is this? (gambar, warna dasar)" },
   { id: "eng_listen_number", subject: "English", label: "Audio: dengar angka 1-10" },
   { id: "eng_listen_word", subject: "English", label: "Audio: dengar kata" },
   { id: "eng_listen_spelling", subject: "English", label: "Audio: pilih tulisan yang benar" },
@@ -50,21 +54,21 @@ const THINGS: Array<[string, string, string]> = [
   ["🍌", "pisang", "bananas"], ["🚗", "mobil", "cars"], ["🌸", "bunga", "flowers"], ["🐥", "anak ayam", "chicks"],
 ];
 
+// Level pemula (kelas 2): hanya Bab 1-2 dan benda kelas dari buku Kelas III, ditambah warna dasar.
 const FAMILY = ["brother", "father", "grandmother", "mother", "sister"];
 const CLASSROOM = ["desk", "whiteboard", "pencil", "eraser"];
-const ACTIVITY = ["cooking", "mopping the floor", "washing the dishes", "sweeping the floor", "making the bed"];
-const SPELL_WORDS = [...FAMILY, ...CLASSROOM, "classroom", "library", "canteen", "teacher", "librarian", "kind", "patient"];
+const COLORS: Array<[string, string]> = [["red", "#ef476f"], ["blue", "#2f80ed"], ["yellow", "#ffd93d"], ["green", "#4caf50"]];
+const SPELL_WORDS = [...FAMILY, ...CLASSROOM, "red", "blue", "yellow", "green"];
+const NAMES = ["Budi", "Sari", "Dimas", "Ani", "Rafi", "Tika"];
+const ITEMS = ["kelereng", "apel", "buku", "permen", "balon", "pensil", "stiker"];
 
 const PAIRS: Array<{ group: string; q: string; a: string }> = [
   { group: "name", q: "What is your name?", a: "My name is Bara." },
   { group: "age", q: "How old are you?", a: "I am eight years old." },
   { group: "from", q: "Where are you from?", a: "I am from Malang." },
-  { group: "doing", q: "What are you doing?", a: "I am making the bed." },
-  { group: "doing", q: "What is she doing?", a: "She is sweeping the floor." },
   { group: "where", q: "Where is the pencil?", a: "It is in the pencil case." },
   { group: "this", q: "What is this?", a: "This is a desk." },
   { group: "who", q: "Who is she?", a: "She is my mother." },
-  { group: "like", q: "What is he like?", a: "He is kind." },
 ];
 
 function misspell(word: string): string[] {
@@ -85,6 +89,57 @@ function misspell(word: string): string[] {
 
 function make(kind: string): AutoQuestion | null {
   switch (kind) {
+    case "add20": {
+      const a = int(1, 19);
+      const b = int(1, 20 - a);
+      const r = a + b;
+      return {
+        subject: "Matematika", skill_id: "MTH-04", difficulty: r <= 10 ? "Mudah" : "Sedang",
+        prompt: "Hitung: " + a + " + " + b + " = ...",
+        options: near(r, 0, 20, 3).map(String), answer: String(r),
+        explain: a + " + " + b + " = " + r + ". Coba hitung maju mulai dari " + a + ".",
+      };
+    }
+    case "sub20": {
+      const a = int(2, 20);
+      const b = int(1, a - 1);
+      const r = a - b;
+      return {
+        subject: "Matematika", skill_id: "MTH-06", difficulty: a <= 10 ? "Mudah" : "Sedang",
+        prompt: "Hitung: " + a + " - " + b + " = ...",
+        options: near(r, 0, 20, 3).map(String), answer: String(r),
+        explain: a + " - " + b + " = " + r + ". Coba hitung mundur mulai dari " + a + ".",
+      };
+    }
+    case "story20": {
+      const [n1, n2] = shuffle(NAMES);
+      const item = pick(ITEMS);
+      const type = pick(["tambah", "kurang", "lebih", "selisih"]);
+      if (type === "tambah") {
+        const a = int(2, 14), b = int(1, 20 - a), r = a + b;
+        return { subject: "Matematika", skill_id: "MTH-12", difficulty: "Mudah", prompt: n1 + " punya " + a + " " + item + ". Ibu memberi " + b + " " + item + " lagi. Berapa " + item + " " + n1 + " sekarang?", options: near(r, 0, 20, 3).map(String), answer: String(r), explain: a + " + " + b + " = " + r + "." };
+      }
+      if (type === "kurang") {
+        const a = int(5, 20), b = int(1, a - 1), r = a - b;
+        return { subject: "Matematika", skill_id: "MTH-12", difficulty: "Mudah", prompt: n1 + " punya " + a + " " + item + ". " + n1 + " memberikan " + b + " " + item + " kepada adiknya. Berapa sisa " + item + " " + n1 + "?", options: near(r, 0, 20, 3).map(String), answer: String(r), explain: a + " - " + b + " = " + r + "." };
+      }
+      if (type === "lebih") {
+        const a = int(2, 14), b = int(1, 20 - a), r = a + b;
+        return { subject: "Matematika", skill_id: "MTH-12", difficulty: "Sedang", prompt: n1 + " punya " + a + " " + item + ". " + n2 + " punya " + b + " " + item + " lebih banyak daripada " + n1 + ". Berapa " + item + " " + n2 + "?", options: near(r, 0, 20, 3).map(String), answer: String(r), explain: "Lebih banyak berarti ditambah: " + a + " + " + b + " = " + r + "." };
+      }
+      const a = int(3, 20), b = int(1, a - 1), r = a - b;
+      return { subject: "Matematika", skill_id: "MTH-12", difficulty: "Sedang", prompt: n1 + " punya " + a + " " + item + ". " + n2 + " punya " + b + " " + item + ". Berapa selisih " + item + " mereka?", options: near(r, 0, 20, 3).map(String), answer: String(r), explain: "Selisih artinya dikurangi: " + a + " - " + b + " = " + r + "." };
+    }
+    case "eng_color": {
+      const [word, hex] = pick(COLORS);
+      return {
+        subject: "English", skill_id: "ENG-U3-01", difficulty: "Mudah",
+        prompt: "What color is this?",
+        options: shuffle(COLORS.map((c) => c[0])), answer: word,
+        explain: "Warna ini adalah " + word + ".",
+        visual: { t: "shape", name: "lingkaran", color: hex },
+      };
+    }
     case "count": {
       const [emoji, name] = pick(THINGS);
       const n = int(3, 20);
@@ -189,7 +244,7 @@ function make(kind: string): AutoQuestion | null {
       };
     }
     case "eng_listen_word": {
-      const group = pick([{ w: FAMILY, s: "ENG-U1-01" }, { w: CLASSROOM, s: "ENG-U2-01" }, { w: ACTIVITY, s: "ENG-U4-01" }]);
+      const group = pick([{ w: FAMILY, s: "ENG-U1-01" }, { w: CLASSROOM, s: "ENG-U2-01" }, { w: COLORS.map((c) => c[0]), s: "ENG-U3-01" }]);
       const word = pick(group.w);
       return {
         subject: "English", skill_id: group.s, difficulty: "Sedang",

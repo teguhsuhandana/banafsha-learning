@@ -119,3 +119,10 @@ export function pickFresh<T extends PoolQuestion>(
   }
   return { picked: shuffle(picked), seen: [...seen, ...picked.map((q) => q.id)].slice(-3000) };
 }
+
+/** Soal tambah/kurang yang angkanya melebihi 20 (buku Matematika Kelas II Bab 2 hanya sampai 20). */
+export function isBeyondBook(q: PoolQuestion): boolean {
+  if (!/^MTH-0[4-7]$/.test(String(q.skill_id ?? ""))) return false;
+  const nums = (String(q.prompt ?? "") + " " + String(q.answer ?? "")).match(/\d+/g) ?? [];
+  return nums.some((n) => Number(n) > 20);
+}

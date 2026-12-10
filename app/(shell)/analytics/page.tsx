@@ -34,6 +34,7 @@ export default function LatihanSetup() {
   const [studentName, setStudentName] = useState("Banafsha");
   const [subject, setSubject] = useState("Matematika");
   const [questionCount, setQuestionCount] = useState("10");
+  const [level, setLevel] = useState("buku");
   const [loading, setLoading] = useState(false);
   const [names, setNames] = useState<string[]>([]);
 
@@ -62,7 +63,7 @@ export default function LatihanSetup() {
       // abaikan jika penyimpanan browser tidak tersedia
     }
     // Menuju halaman quiz yang ada Nyawa & Timernya
-    const params = new URLSearchParams({ subject, count: questionCount, student: studentName });
+    const params = new URLSearchParams({ subject, count: questionCount, student: studentName.trim(), level });
     router.push("/analytics/quiz?" + params.toString());
   }
 
@@ -153,6 +154,29 @@ export default function LatihanSetup() {
           })}
         </div>
       </section>
+
+      {subject === "Matematika" && (
+        <section className="rounded-3xl bg-card p-6 shadow-sm" aria-labelledby="pilih-tingkat">
+          <h2 id="pilih-tingkat" className="mb-4 text-lg font-bold">4. Pilih tingkat</h2>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {[
+              { v: "buku", t: "📘 Sesuai buku Kelas 2", h: "Tambah dan kurang sampai 20" },
+              { v: "semua", t: "🚀 Pengayaan", h: "Termasuk tambah dan kurang sampai 100" },
+            ].map((o) => (
+              <button
+                key={o.v}
+                type="button"
+                aria-pressed={level === o.v}
+                onClick={() => setLevel(o.v)}
+                className={"rounded-2xl border-2 p-4 text-center font-bold transition hover:-translate-y-0.5 " + (level === o.v ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background")}
+              >
+                <span className="block text-lg">{o.t}</span>
+                <span className="text-sm font-medium opacity-80">{o.h}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
       <p className="rounded-2xl bg-secondary p-4 text-center font-medium text-secondary-foreground">
         💡 Setelah menjawab tiap soal, kamu langsung tahu jawaban yang benar dan penjelasannya.
