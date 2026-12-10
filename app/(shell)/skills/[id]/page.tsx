@@ -20,22 +20,22 @@ export default function DetailMapel() {
 
   return (
     <div className="p-8 max-w-4xl mx-auto space-y-6 mt-4">
-      <Link href="/skills" className="text-sm text-blue-600 flex items-center gap-1 hover:underline mb-4">
+      <Link href="/skills" className="text-sm text-primary flex items-center gap-1 hover:underline mb-4">
         <ArrowLeft size={16} /> Kembali ke Katalog
       </Link>
       
-      <h1 className="text-3xl font-bold text-gray-800">{data.name}</h1>
-      <p className="text-gray-500">Pilih topik di bawah ini untuk mulai berlatih.</p>
+      <h1 className="text-3xl font-bold text-foreground">{data.name}</h1>
+      <p className="text-muted-foreground">Pilih topik di bawah ini untuk mulai berlatih.</p>
 
       <div className="grid gap-4 mt-8">
         {data.topics.map((topic, index) => (
-          <div key={index} className="p-6 bg-white border rounded-xl shadow-sm flex justify-between items-center">
+          <div key={index} className="p-6 bg-card border rounded-3xl shadow-sm flex justify-between items-center">
             <div>
-              <h3 className="text-lg font-bold text-gray-800">{topic}</h3>
-              <p className="text-sm text-gray-500">Tersedia soal latihan interaktif</p>
+              <h3 className="text-lg font-bold text-foreground">{topic}</h3>
+              <p className="text-sm text-muted-foreground">Tersedia soal latihan interaktif</p>
             </div>
             <Link href={`/analytics`}>
-              <button className="bg-blue-600 text-white px-4 py-2 rounded-lg font-semibold hover:bg-blue-700 transition flex items-center gap-2">
+              <button className="bg-primary text-primary-foreground text-white px-4 py-2 rounded-2xl font-semibold hover:opacity-90 transition flex items-center gap-2">
                 <PlayCircle size={18} /> Mulai Latihan
               </button>
             </Link>

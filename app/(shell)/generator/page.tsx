@@ -96,36 +96,36 @@ export default function GeneratorPage() {
   return (
     <div className="p-8 max-w-4xl mx-auto mt-8 space-y-8">
       <div>
-        <h1 className="text-3xl font-bold text-gray-800 flex items-center gap-2">
-          <Sparkles className="text-blue-600" /> Generator Soal AI (Gemini)
+        <h1 className="text-3xl font-bold text-foreground flex items-center gap-2">
+          <Sparkles className="text-primary" /> Generator Soal AI (Gemini)
         </h1>
-        <p className="text-gray-500 mt-1">Buat soal baru dari teks materi menggunakan kecerdasan buatan.</p>
+        <p className="text-muted-foreground mt-1">Buat soal baru dari teks materi menggunakan kecerdasan buatan.</p>
       </div>
 
-      <div className="bg-white border rounded-xl p-6 shadow-sm space-y-6">
+      <div className="bg-card border rounded-3xl p-6 shadow-sm space-y-6">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="space-y-2">
-            <label className="text-sm font-bold text-gray-700">Mata Pelajaran</label>
+            <label className="text-sm font-bold text-foreground">Mata Pelajaran</label>
             <select value={subject} onChange={(e) => {
               setSubject(e.target.value);
               const first = skills.find(s => s.subject === e.target.value);
               if (first) setSkillCode(first.skill_id);
-            }} className="w-full p-3 border rounded-lg bg-white">
+            }} className="w-full p-3 border rounded-2xl bg-card">
               {uniqueSubjects.map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
           </div>
 
           <div className="space-y-2">
-            <label className="text-sm font-bold text-gray-700">Indikator Soal (Opsional)</label>
-            <select value={skillCode} onChange={(e) => setSkillCode(e.target.value)} className="w-full p-3 border rounded-lg bg-white">
+            <label className="text-sm font-bold text-foreground">Indikator Soal (Opsional)</label>
+            <select value={skillCode} onChange={(e) => setSkillCode(e.target.value)} className="w-full p-3 border rounded-2xl bg-card">
               <option value="">-- Materi Baru (Tanpa Indikator) --</option>
               {filteredSkills.map((s) => <option key={s.skill_id} value={s.skill_id}>{s.skill_id} - {s.name}</option>)}
             </select>
           </div>
 
           <div className="space-y-2">
-            <label className="text-sm font-bold text-gray-700">Tingkat Kesulitan</label>
-            <select value={difficulty} onChange={(e) => setDifficulty(e.target.value)} className="w-full p-3 border rounded-lg bg-white">
+            <label className="text-sm font-bold text-foreground">Tingkat Kesulitan</label>
+            <select value={difficulty} onChange={(e) => setDifficulty(e.target.value)} className="w-full p-3 border rounded-2xl bg-card">
               <option value="Mudah">Mudah</option>
               <option value="Sedang">Sedang</option>
               <option value="HOTS">HOTS</option>
@@ -133,30 +133,30 @@ export default function GeneratorPage() {
           </div>
 
           <div className="space-y-2">
-            <label className="text-sm font-bold text-gray-700">Jumlah Soal</label>
-            <input type="number" value={count} onChange={(e) => setCount(parseInt(e.target.value))} className="w-full p-3 border rounded-lg" min="1" max="20" />
-            <p className="text-xs text-gray-500">Maksimal 20 soal per generate.</p>
+            <label className="text-sm font-bold text-foreground">Jumlah Soal</label>
+            <input type="number" value={count} onChange={(e) => setCount(parseInt(e.target.value))} className="w-full p-3 border rounded-2xl" min="1" max="20" />
+            <p className="text-xs text-muted-foreground">Maksimal 20 soal per generate.</p>
           </div>
         </div>
 
         <div className="space-y-2">
-          <label className="text-sm font-bold text-gray-700">Materi Teks</label>
+          <label className="text-sm font-bold text-foreground">Materi Teks</label>
           <textarea 
             value={materialText} 
             onChange={(e) => setMaterialText(e.target.value)} 
             rows={8} 
-            className="w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 font-mono text-sm"
+            className="w-full p-3 border rounded-2xl focus:ring-2 focus:ring-primary font-mono text-sm"
             placeholder="Tempel materi pelajaran di sini..."
           ></textarea>
         </div>
 
-        <button onClick={generateWithAI} disabled={isGenerating} className="w-full bg-blue-600 text-white py-3 rounded-lg font-bold hover:bg-blue-700 disabled:opacity-50 flex justify-center items-center gap-2">
+        <button onClick={generateWithAI} disabled={isGenerating} className="w-full bg-primary text-primary-foreground text-white py-3 rounded-2xl font-bold hover:opacity-90 disabled:opacity-50 flex justify-center items-center gap-2">
           {isGenerating ? <><Loader2 className="animate-spin" /> Memproses AI...</> : "✨ Generate Soal dengan AI"}
         </button>
       </div>
 
       {logs.length > 0 && (
-        <div className="bg-gray-900 text-green-400 p-6 rounded-xl font-mono text-sm space-y-2 shadow-lg">
+        <div className="bg-gray-900 text-green-400 p-6 rounded-3xl font-mono text-sm space-y-2 shadow-lg">
           <h3 className="text-white font-bold mb-4 border-b border-gray-700 pb-2">Terminal Log</h3>
           {logs.map((log, i) => <p key={i}>&gt; {log}</p>)}
         </div>

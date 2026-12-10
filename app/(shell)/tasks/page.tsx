@@ -55,52 +55,52 @@ export default function BankSoalPage() {
   return (
     <div className="p-8 max-w-5xl mx-auto space-y-8 mt-4">
       <div>
-        <h1 className="text-3xl font-bold text-gray-800">Bank Soal</h1>
-        <p className="text-gray-500 mt-2">Total keseluruhan: <span className="font-bold text-blue-600">{allQuestions.length}</span> soal.</p>
+        <h1 className="text-3xl font-bold text-foreground">Bank Soal</h1>
+        <p className="text-muted-foreground mt-2">Total keseluruhan: <span className="font-bold text-primary">{allQuestions.length}</span> soal.</p>
       </div>
 
       {/* Rekap per Mata Pelajaran (Bisa Diklik) */}
       <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
         <button 
           onClick={() => handleFilter("ALL")}
-          className={`p-4 rounded-xl border shadow-sm flex flex-col items-center justify-center text-center transition-all ${selectedSubject === "ALL" ? "bg-blue-50 border-blue-500" : "bg-white hover:bg-gray-50"}`}
+          className={`p-4 rounded-3xl border shadow-sm flex flex-col items-center justify-center text-center transition-all ${selectedSubject === "ALL" ? "bg-primary/10 border-primary/40" : "bg-card hover:bg-muted"}`}
         >
-          <BookOpen className="text-blue-500 mb-2" size={24} />
-          <p className="text-sm font-bold text-gray-600 uppercase">Semua</p>
-          <p className="text-2xl font-bold text-gray-800">{allQuestions.length}</p>
+          <BookOpen className="text-primary mb-2" size={24} />
+          <p className="text-sm font-bold text-muted-foreground uppercase">Semua</p>
+          <p className="text-2xl font-bold text-foreground">{allQuestions.length}</p>
         </button>
 
         {subjectStats.map((stat, i) => (
           <button 
             key={i} 
             onClick={() => handleFilter(stat.subject)}
-            className={`p-4 rounded-xl border shadow-sm flex flex-col items-center justify-center text-center transition-all ${selectedSubject === stat.subject ? "bg-blue-50 border-blue-500" : "bg-white hover:bg-gray-50"}`}
+            className={`p-4 rounded-3xl border shadow-sm flex flex-col items-center justify-center text-center transition-all ${selectedSubject === stat.subject ? "bg-primary/10 border-primary/40" : "bg-card hover:bg-muted"}`}
           >
-            <BookOpen className={`mb-2 ${selectedSubject === stat.subject ? "text-blue-600" : "text-gray-400"}`} size={24} />
-            <p className="text-sm font-bold text-gray-600 uppercase break-words">{stat.subject}</p>
-            <p className="text-2xl font-bold text-gray-800">{stat.count}</p>
+            <BookOpen className={`mb-2 ${selectedSubject === stat.subject ? "text-primary" : "text-muted-foreground"}`} size={24} />
+            <p className="text-sm font-bold text-muted-foreground uppercase break-words">{stat.subject}</p>
+            <p className="text-2xl font-bold text-foreground">{stat.count}</p>
           </button>
         ))}
       </div>
 
       {/* Daftar Soal yang sudah difilter */}
       <div>
-        <h2 className="text-xl font-bold text-gray-800 mb-4 border-b pb-2">
+        <h2 className="text-xl font-bold text-foreground mb-4 border-b pb-2">
           Daftar Soal {selectedSubject !== "ALL" ? `- ${selectedSubject}` : "Semua"} ({filteredQuestions.length} soal)
         </h2>
         <div className="grid gap-4">
           {filteredQuestions.slice(0, 100).map((q, index) => (
-            <div key={q.id} className="p-4 border rounded-lg bg-white shadow-sm">
+            <div key={q.id} className="p-4 border rounded-2xl bg-card shadow-sm">
               <div className="flex justify-between items-start">
-                <p className="text-xs font-bold text-blue-600 mb-1">{q.subject} | {q.skill_id}</p>
-                <span className="text-xs text-gray-400">ID: {q.id.substring(0, 8)}...</span>
+                <p className="text-xs font-bold text-primary mb-1">{q.subject} | {q.skill_id}</p>
+                <span className="text-xs text-muted-foreground">ID: {q.id.substring(0, 8)}...</span>
               </div>
-              <p className="font-medium text-gray-800">{index + 1}. {q.prompt}</p>
+              <p className="font-medium text-foreground">{index + 1}. {q.prompt}</p>
               <p className="text-sm text-green-600 font-bold mt-2">Jawaban: {q.answer}</p>
             </div>
           ))}
           {filteredQuestions.length === 0 && (
-            <p className="text-center text-gray-500 py-10">Tidak ada soal untuk mata pelajaran ini.</p>
+            <p className="text-center text-muted-foreground py-10">Tidak ada soal untuk mata pelajaran ini.</p>
           )}
         </div>
       </div>

@@ -97,8 +97,8 @@ function QuizContent() {
   if (questions.length === 0) {
     return (
       <div className="p-8 text-center mt-10 space-y-4">
-        <p className="text-gray-500">Belum ada soal untuk mapel ini.</p>
-        <button onClick={() => router.push('/analytics')} className="bg-blue-600 text-white px-6 py-2 rounded-lg font-bold hover:bg-blue-700">
+        <p className="text-muted-foreground">Belum ada soal untuk mapel ini.</p>
+        <button onClick={() => router.push('/analytics')} className="bg-primary text-primary-foreground text-white px-6 py-2 rounded-2xl font-bold hover:opacity-90">
           Kembali ke Menu
         </button>
       </div>
@@ -164,13 +164,13 @@ function QuizContent() {
     return (
       <div className="p-8 max-w-2xl mx-auto text-center space-y-6 mt-10">
         <XCircle size={80} className="mx-auto text-red-500" />
-        <h1 className="text-4xl font-bold text-gray-800">Yah, Nyawa Habis!</h1>
-        <p className="text-xl text-gray-600">Skor kamu: <strong>{score}</strong></p>
+        <h1 className="text-4xl font-bold text-foreground">Yah, Nyawa Habis!</h1>
+        <p className="text-xl text-muted-foreground">Skor kamu: <strong>{score}</strong></p>
         <div className="flex justify-center gap-4 mt-8">
-          <button onClick={() => router.push('/analytics')} className="bg-gray-200 text-gray-800 px-6 py-3 rounded-lg font-bold hover:bg-gray-300 transition">
+          <button onClick={() => router.push('/analytics')} className="bg-muted text-foreground px-6 py-3 rounded-2xl font-bold hover:bg-muted/70 transition">
             Kembali ke Menu
           </button>
-          <button onClick={() => window.location.reload()} className="bg-blue-600 text-white px-6 py-3 rounded-lg font-bold hover:bg-blue-700 transition">
+          <button onClick={() => window.location.reload()} className="bg-primary text-primary-foreground text-white px-6 py-3 rounded-2xl font-bold hover:opacity-90 transition">
             Coba Lagi 🔄
           </button>
         </div>
@@ -187,11 +187,11 @@ function QuizContent() {
           <p className="text-xl">Siswa: <strong>{studentName}</strong></p>
           <p className="text-2xl">Skor: <strong>{score}</strong> dari {questions.length}</p>
         </div>
-        <div className="border rounded-xl p-6 bg-white mt-8 shadow-sm">
+        <div className="border rounded-3xl p-6 bg-card mt-8 shadow-sm">
           <h2 className="text-xl font-bold mb-4 border-b pb-2">Rekap Jawaban:</h2>
           <div className="space-y-4">
             {history.map((h, i) => (
-              <div key={i} className={`p-4 rounded-lg border-l-4 ${h.isCorrect ? 'border-l-green-500 bg-green-50' : 'border-l-red-500 bg-red-50'}`}>
+              <div key={i} className={`p-4 rounded-2xl border-l-4 ${h.isCorrect ? 'border-l-green-500 bg-green-50' : 'border-l-red-500 bg-red-50'}`}>
                 <p className="font-medium mb-2">{i + 1}. {h.prompt}</p>
                 <div className="text-sm space-y-1">
                   <p>Jawabanmu: <span className={h.isCorrect ? 'text-green-600 font-bold' : 'text-red-600 font-bold'}>{h.userAnswer}</span></p>
@@ -202,7 +202,7 @@ function QuizContent() {
           </div>
         </div>
         <div className="flex justify-center gap-4 mt-8">
-          <button onClick={() => router.push('/analytics')} className="bg-gray-200 text-gray-800 px-6 py-3 rounded-lg font-bold hover:bg-gray-300 transition">
+          <button onClick={() => router.push('/analytics')} className="bg-muted text-foreground px-6 py-3 rounded-2xl font-bold hover:bg-muted/70 transition">
             Kembali ke Menu
           </button>
         </div>
@@ -216,67 +216,67 @@ function QuizContent() {
 
   return (
     <div className="p-8 max-w-3xl mx-auto space-y-6 mt-4">
-      <div className="flex justify-between items-center bg-white p-4 rounded-xl shadow-sm border">
+      <div className="flex justify-between items-center bg-card p-4 rounded-3xl shadow-sm border">
         <div className="flex items-center gap-2">
-          <span className="font-bold text-gray-600">Nyawa:</span>
+          <span className="font-bold text-muted-foreground">Nyawa:</span>
           <div className="flex gap-1">
             {[0, 1, 2].map((i) => (
-              <Heart key={i} size={24} className={i < lives ? "fill-red-500 text-red-500" : "text-gray-300"} />
+              <Heart key={i} size={24} className={i < lives ? "fill-red-500 text-red-500" : "text-muted-foreground"} />
             ))}
           </div>
         </div>
         
-        <div className={`flex items-center gap-2 font-bold text-xl ${timeLeft <= 10 ? 'text-red-600 animate-pulse' : 'text-blue-600'}`}>
+        <div className={`flex items-center gap-2 font-bold text-xl ${timeLeft <= 10 ? 'text-red-600 animate-pulse' : 'text-primary'}`}>
           <Timer size={24} />
           <span>{timeLeft}s</span>
         </div>
 
-        <div className="font-bold text-gray-600">
-          Skor: <span className="text-blue-600">{score}</span>
+        <div className="font-bold text-muted-foreground">
+          Skor: <span className="text-primary">{score}</span>
         </div>
       </div>
 
-      <div className="w-full bg-gray-200 rounded-full h-3">
-        <div className="bg-blue-600 h-3 rounded-full transition-all" style={{ width: `${((currentIndex + 1) / questions.length) * 100}%` }}></div>
+      <div className="w-full bg-muted rounded-full h-3">
+        <div className="bg-primary text-primary-foreground h-3 rounded-full transition-all" style={{ width: `${((currentIndex + 1) / questions.length) * 100}%` }}></div>
       </div>
 
-      <div className="flex justify-between font-semibold text-gray-600">
+      <div className="flex justify-between font-semibold text-muted-foreground">
         <span>Soal {currentIndex + 1} dari {questions.length} ({subjectFilter})</span>
       </div>
 
-      <div className="p-8 border rounded-2xl shadow-md bg-white">
-        <h2 className="text-2xl font-bold mb-8 text-gray-800">{currentQ.prompt}</h2>
+      <div className="p-8 border rounded-2xl shadow-md bg-card">
+        <h2 className="text-2xl font-bold mb-8 text-foreground">{currentQ.prompt}</h2>
         
         <div className="grid gap-4">
           {options.map((opt: string, i: number) => {
-            let btnClass = "w-full text-left h-auto py-4 px-6 text-lg border-2 rounded-xl transition-all ";
-            if (selectedAnswer === null) btnClass += "hover:border-blue-400 border-gray-200";
+            let btnClass = "w-full text-left h-auto py-4 px-6 text-lg border-2 rounded-3xl transition-all ";
+            if (selectedAnswer === null) btnClass += "hover:border-primary border-border";
             else {
               if (opt === currentQ.answer) btnClass += "bg-green-100 border-green-500 text-green-900 font-bold";
               else if (opt === selectedAnswer) btnClass += "bg-red-100 border-red-500 text-red-900";
-              else btnClass += "border-gray-200 opacity-50";
+              else btnClass += "border-border opacity-50";
             }
 
             return (
               <button key={i} onClick={() => handleAnswer(opt)} disabled={selectedAnswer !== null} className={btnClass}>
-                <span className="font-bold mr-4 text-gray-400">{String.fromCharCode(65 + i)}.</span>{opt}
+                <span className="font-bold mr-4 text-muted-foreground">{String.fromCharCode(65 + i)}.</span>{opt}
               </button>
             );
           })}
         </div>
 
         {selectedAnswer !== null && (
-          <div className={`mt-8 p-5 rounded-xl border-l-4 ${selectedAnswer === currentQ.answer ? 'bg-green-50 border-green-500' : 'bg-red-50 border-red-500'}`}>
+          <div className={`mt-8 p-5 rounded-3xl border-l-4 ${selectedAnswer === currentQ.answer ? 'bg-green-50 border-green-500' : 'bg-red-50 border-red-500'}`}>
             <h3 className={`font-bold text-lg mb-2 ${selectedAnswer === currentQ.answer ? 'text-green-700' : 'text-red-700'}`}>
               {selectedAnswer === "WAKTU_HABIS" ? "⏰ Waktu Habis!" : (selectedAnswer === currentQ.answer ? '🎉 Jawaban Benar!' : '💡 Belum Tepat')}
             </h3>
-            <p className="text-gray-700">
+            <p className="text-foreground">
               {selectedAnswer !== currentQ.answer && <span className="font-semibold block mb-1">Jawaban yang benar: {currentQ.answer}</span>}
               {currentQ.explain || "Tidak ada penjelasan."}
             </p>
             
             {lives > 0 && (
-              <button onClick={nextQuestion} className="mt-4 bg-blue-600 text-white px-6 py-2 rounded-lg font-bold hover:bg-blue-700">
+              <button onClick={nextQuestion} className="mt-4 bg-primary text-primary-foreground text-white px-6 py-2 rounded-2xl font-bold hover:opacity-90">
                 {currentIndex + 1 === questions.length ? 'Lihat Hasil ➡️' : 'Soal Berikutnya ➡️'}
               </button>
             )}

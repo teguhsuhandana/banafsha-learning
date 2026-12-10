@@ -22,15 +22,15 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
-    label: "Manajemen Belajar",
+    label: "Menu Belajar",
     items: [
       { title: "Katalog Keterampilan", href: "/skills", icon: LibraryIcon, shortcut: "k" }, 
       { title: "Bank Soal", href: "/tasks", icon: BookOpenIcon, shortcut: "t" },
-      { title: "Data Siswa", href: "/users", icon: UsersIcon, shortcut: "u" },
+      { title: "Profil Siswa", href: "/users", icon: UsersIcon, shortcut: "u" },
       { title: "Riwayat Belajar", href: "/history", icon: HistoryIcon, shortcut: "h" }, 
       { title: "Laporan Orang Tua", href: "/report", icon: FileTextIcon, shortcut: "r" },
-      { title: "Generator Soal", href: "/generator", icon: SparklesIcon, shortcut: "g" },
-      { title: "Generator Cetak", href: "/print", icon: PrinterIcon, shortcut: "p" },
+      { title: "Buat Soal Baru", href: "/generator", icon: SparklesIcon, shortcut: "g" },
+      { title: "Cetak Lembar Soal", href: "/print", icon: PrinterIcon, shortcut: "p" },
     ],
   },
 ]

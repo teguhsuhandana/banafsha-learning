@@ -37,29 +37,29 @@ export default function PrintPage() {
       {/* PANEL PENGATURAN (Disembunyikan saat dicetak) */}
       <div className="print:hidden space-y-6">
         <div>
-          <h1 className="text-3xl font-bold text-gray-800">Generator Lembar Cetak</h1>
-          <p className="text-gray-500 mt-1">Buat lembar soal untuk dicetak atau disimpan sebagai PDF.</p>
+          <h1 className="text-3xl font-bold text-foreground">Generator Lembar Cetak</h1>
+          <p className="text-muted-foreground mt-1">Buat lembar soal untuk dicetak atau disimpan sebagai PDF.</p>
         </div>
 
-        <div className="bg-white border rounded-xl p-6 shadow-sm space-y-6">
+        <div className="bg-card border rounded-3xl p-6 shadow-sm space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-2">
-              <label className="text-sm font-bold text-gray-700">Mata Pelajaran</label>
-              <select value={subject} onChange={(e) => setSubject(e.target.value)} className="w-full p-3 border rounded-lg bg-white">
+              <label className="text-sm font-bold text-foreground">Mata Pelajaran</label>
+              <select value={subject} onChange={(e) => setSubject(e.target.value)} className="w-full p-3 border rounded-2xl bg-card">
                 {subjects.map(s => <option key={s} value={s}>{s}</option>)}
               </select>
             </div>
             <div className="space-y-2">
-              <label className="text-sm font-bold text-gray-700">Jumlah Soal</label>
-              <input type="number" value={count} onChange={(e) => setCount(parseInt(e.target.value))} className="w-full p-3 border rounded-lg" />
+              <label className="text-sm font-bold text-foreground">Jumlah Soal</label>
+              <input type="number" value={count} onChange={(e) => setCount(parseInt(e.target.value))} className="w-full p-3 border rounded-2xl" />
             </div>
           </div>
           <div className="flex gap-4">
-            <button onClick={generateSheet} disabled={loading} className="bg-blue-600 text-white px-6 py-3 rounded-lg font-bold hover:bg-blue-700">
+            <button onClick={generateSheet} disabled={loading} className="bg-primary text-primary-foreground text-white px-6 py-3 rounded-2xl font-bold hover:opacity-90">
               {loading ? "Memuat Soal..." : "📝 Siapkan Lembar Soal"}
             </button>
             {questions.length > 0 && (
-              <button onClick={handlePrint} className="bg-green-600 text-white px-6 py-3 rounded-lg font-bold hover:bg-green-700">
+              <button onClick={handlePrint} className="bg-green-600 text-white px-6 py-3 rounded-2xl font-bold hover:bg-green-700">
                 🖨️ Cetak / Simpan PDF
               </button>
             )}
@@ -69,7 +69,7 @@ export default function PrintPage() {
 
       {/* AREA CETAK (Hanya ini yang muncul saat dicetak) */}
       {questions.length > 0 && (
-        <div className="mt-12 print:mt-0 bg-white p-8 border rounded-xl print:border-0 print:p-0">
+        <div className="mt-12 print:mt-0 bg-card p-8 border rounded-3xl print:border-0 print:p-0">
           {/* Header Lembar Soal */}
           <div className="border-b-2 border-black pb-4 mb-6 flex justify-between items-end">
             <div>

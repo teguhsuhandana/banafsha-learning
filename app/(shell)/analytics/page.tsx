@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type CSSProperties } from "react";
+import { useState } from "react";
+import type { CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 
 const SUBJECTS = [
@@ -19,6 +20,14 @@ const COUNTS = [
   { value: "50", label: "50 soal", hint: "Jagoan" },
 ];
 
+function bubbleStyle(color: string, active: boolean): CSSProperties {
+  const base = { "--c": color } as CSSProperties;
+  if (active) {
+    return { ...base, transform: "scale(1.08)", outline: "4px solid var(--foreground)", outlineOffset: "4px" };
+  }
+  return { ...base, opacity: 0.85 };
+}
+
 export default function LatihanSetup() {
   const router = useRouter();
   const [studentName, setStudentName] = useState("Banafsha");
@@ -30,20 +39,19 @@ export default function LatihanSetup() {
     setLoading(true);
     // Menuju halaman quiz yang ada Nyawa & Timernya
     const params = new URLSearchParams({ subject, count: questionCount, student: studentName });
-    router.push(`/analytics/quiz?${params.toString()}`);
+    router.push("/analytics/quiz?" + params.toString());
   }
 
   return (
     <div className="mx-auto mt-2 max-w-4xl space-y-8 p-4 sm:p-8">
       <div className="flex flex-wrap items-center justify-center gap-4 text-center sm:justify-start sm:text-left">
-        <span className="kid-owl text-6xl" aria-hidden>🎮</span>
+        <span className="kid-owl text-6xl" aria-hidden="true">🎮</span>
         <div>
           <h1 className="text-3xl font-bold sm:text-4xl">Latihan Interaktif</h1>
           <p className="mt-1 text-lg text-muted-foreground">Pilih pelajaran, pilih jumlah soal, lalu mulai!</p>
         </div>
       </div>
 
-      {/* Nama */}
       <div className="rounded-3xl bg-card p-6 shadow-sm">
         <label htmlFor="nama" className="mb-2 block text-lg font-bold">1. Siapa namamu?</label>
         <input
@@ -56,7 +64,6 @@ export default function LatihanSetup() {
         />
       </div>
 
-      {/* Pelajaran */}
       <section className="rounded-3xl bg-card p-6 shadow-sm" aria-labelledby="pilih-pelajaran">
         <h2 id="pilih-pelajaran" className="mb-5 text-lg font-bold">2. Mau belajar apa hari ini?</h2>
         <div className="grid grid-cols-2 justify-items-center gap-x-4 gap-y-8 pb-3 sm:grid-cols-3">
@@ -69,6 +76,55 @@ export default function LatihanSetup() {
                 aria-pressed={active}
                 onClick={() => setSubject(s.value)}
                 className="kid-bubble relative"
-                style={{ "--c": s.color, ...(active ? { transform: "scale(1.08)", outline: "4px solid var(--foreground)", outlineOffset: "4px" } : { opacity: 0.85 }) } as CSSProperties}
+                style={bubbleStyle(s.color, active)}
               >
-                {active &&
+                {active ? (
+                  <span className="absolute -right-1 -top-1 flex size-9 items-center justify-center rounded-full bg-white text-xl shadow" aria-hidden="true">✅</span>
+                ) : null}
+                <span className="kid-emoji" aria-hidden="true">{s.emoji}</span>
+                <span className="text-[0.95rem]">{s.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="rounded-3xl bg-card p-6 shadow-sm" aria-labelledby="pilih-jumlah">
+        <h2 id="pilih-jumlah" className="mb-4 text-lg font-bold">3. Berapa soal?</h2>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {COUNTS.map((c) => {
+            const active = questionCount === c.value;
+            const cls = active
+              ? "border-primary bg-primary text-primary-foreground"
+              : "border-border bg-background";
+            return (
+              <button
+                key={c.value}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setQuestionCount(c.value)}
+                className={"rounded-2xl border-2 p-4 text-center font-bold transition hover:-translate-y-0.5 " + cls}
+              >
+                <span className="block text-xl">{c.label}</span>
+                <span className="text-sm font-medium opacity-80">{c.hint}</span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      <p className="rounded-2xl bg-secondary p-4 text-center font-medium text-secondary-foreground">
+        💡 Setelah menjawab tiap soal, kamu langsung tahu jawaban yang benar dan penjelasannya.
+      </p>
+
+      <button
+        type="button"
+        onClick={handleStart}
+        disabled={loading || !studentName.trim()}
+        className="w-full rounded-full bg-primary px-8 py-4 text-2xl font-bold text-primary-foreground transition hover:-translate-y-1 disabled:opacity-60"
+      >
+        {loading ? "Sebentar ya…" : "▶ Ayo mulai!"}
+      </button>
+    </div>
+  );
+}

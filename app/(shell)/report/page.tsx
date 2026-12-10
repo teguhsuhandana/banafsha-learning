@@ -58,25 +58,25 @@ export default function ReportPage() {
   return (
     <div className="p-8 max-w-4xl mx-auto mt-4 space-y-8">
       <div className="text-center space-y-2 mb-8">
-        <h1 className="text-3xl font-bold text-gray-800 flex items-center justify-center gap-2">
-          <FileText className="text-blue-600" size={32} />
+        <h1 className="text-3xl font-bold text-foreground flex items-center justify-center gap-2">
+          <FileText className="text-primary" size={32} />
           Laporan Perkembangan Belajar
         </h1>
-        <p className="text-gray-500">Ringkasan hasil belajar Banafsha secara keseluruhan.</p>
+        <p className="text-muted-foreground">Ringkasan hasil belajar Banafsha secara keseluruhan.</p>
       </div>
 
       {/* Ringkasan Angka */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="bg-white p-6 rounded-xl border shadow-sm text-center">
-          <p className="text-sm text-gray-500 font-medium mb-1">Total Sesi Latihan</p>
-          <p className="text-4xl font-bold text-blue-600">{stats.totalSessions}</p>
+        <div className="bg-card p-6 rounded-3xl border shadow-sm text-center">
+          <p className="text-sm text-muted-foreground font-medium mb-1">Total Sesi Latihan</p>
+          <p className="text-4xl font-bold text-primary">{stats.totalSessions}</p>
         </div>
-        <div className="bg-white p-6 rounded-xl border shadow-sm text-center">
-          <p className="text-sm text-gray-500 font-medium mb-1">Total Soal Dikerjakan</p>
+        <div className="bg-card p-6 rounded-3xl border shadow-sm text-center">
+          <p className="text-sm text-muted-foreground font-medium mb-1">Total Soal Dikerjakan</p>
           <p className="text-4xl font-bold text-green-600">{stats.totalQuestions}</p>
         </div>
-        <div className="bg-white p-6 rounded-xl border shadow-sm text-center">
-          <p className="text-sm text-gray-500 font-medium mb-1">Rata-rata Skor</p>
+        <div className="bg-card p-6 rounded-3xl border shadow-sm text-center">
+          <p className="text-sm text-muted-foreground font-medium mb-1">Rata-rata Skor</p>
           <p className="text-4xl font-bold text-amber-500">{stats.avgScore}%</p>
         </div>
       </div>
@@ -85,7 +85,7 @@ export default function ReportPage() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Mapel Terbaik */}
         {bestSubject && (
-          <div className="bg-green-50 border border-green-200 p-6 rounded-xl flex items-start gap-4">
+          <div className="bg-green-50 border border-green-200 p-6 rounded-3xl flex items-start gap-4">
             <Award className="text-green-600 mt-1" size={32} />
             <div>
               <h3 className="font-bold text-green-800 text-lg">Paling Dikuasai</h3>
@@ -97,7 +97,7 @@ export default function ReportPage() {
 
         {/* Mapel Terburuk */}
         {worstSubject && worstSubject.avg < 80 && (
-          <div className="bg-red-50 border border-red-200 p-6 rounded-xl flex items-start gap-4">
+          <div className="bg-red-50 border border-red-200 p-6 rounded-3xl flex items-start gap-4">
             <AlertTriangle className="text-red-600 mt-1" size={32} />
             <div>
               <h3 className="font-bold text-red-800 text-lg">Perlu Bimbingan Ekstra</h3>
@@ -109,11 +109,11 @@ export default function ReportPage() {
       </div>
 
       {/* Kesimpulan Otomatis */}
-      <div className="bg-blue-50 border border-blue-200 p-6 rounded-xl flex items-start gap-4 mt-8">
-        <CheckCircle2 className="text-blue-600 mt-1" size={24} />
+      <div className="bg-primary/10 border border-primary/40 p-6 rounded-3xl flex items-start gap-4 mt-8">
+        <CheckCircle2 className="text-primary mt-1" size={24} />
         <div>
-          <h3 className="font-bold text-blue-800 text-lg">Kesimpulan</h3>
-          <p className="text-blue-700 mt-2 leading-relaxed">
+          <h3 className="font-bold text-primary text-lg">Kesimpulan</h3>
+          <p className="text-primary mt-2 leading-relaxed">
             {stats.totalSessions === 0 ? "Belum ada data latihan yang cukup untuk memberikan kesimpulan." : 
              worstSubject && worstSubject.avg < 80 ? 
              `Secara umum, Banafsha sudah menunjukkan kemajuan yang baik. Namun, disarankan untuk memberikan pendampingan lebih pada mata pelajaran ${worstSubject.subject} agar pemahamannya semakin merata.` : 
