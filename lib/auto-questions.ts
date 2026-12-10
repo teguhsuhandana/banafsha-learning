@@ -1,0 +1,239 @@
+// Pembuat soal bergambar dan soal audio SECARA OTOMATIS oleh kode (bukan AI),
+// jadi kunci jawabannya pasti benar. Kosakata English dibatasi pada Key Words buku Kelas III.
+
+import { questionKey, shuffle } from "./question-pool";
+
+export type AutoQuestion = {
+  subject: string;
+  skill_id: string;
+  difficulty: string;
+  prompt: string;
+  options: string[];
+  answer: string;
+  explain: string;
+  audio?: string;
+  visual?: Record<string, unknown>;
+};
+
+export type AutoKind = { id: string; subject: "Matematika" | "English"; label: string };
+
+export const AUTO_KINDS: AutoKind[] = [
+  { id: "count", subject: "Matematika", label: "Menghitung benda pada gambar" },
+  { id: "fraction", subject: "Matematika", label: "Pecahan 1/2 dan 1/4 (gambar)" },
+  { id: "clock", subject: "Matematika", label: "Membaca jam tepat (gambar)" },
+  { id: "pattern", subject: "Matematika", label: "Pola gambar" },
+  { id: "shape", subject: "Matematika", label: "Mengenal bangun datar (gambar)" },
+  { id: "pictogram", subject: "Matematika", label: "Diagram gambar (piktogram)" },
+  { id: "eng_count", subject: "English", label: "How many...? (gambar, angka 1-10)" },
+  { id: "eng_listen_number", subject: "English", label: "Audio: dengar angka 1-10" },
+  { id: "eng_listen_word", subject: "English", label: "Audio: dengar kata" },
+  { id: "eng_listen_spelling", subject: "English", label: "Audio: pilih tulisan yang benar" },
+  { id: "eng_listen_expression", subject: "English", label: "Audio: dengar pertanyaan, pilih jawaban" },
+];
+
+const pick = <T>(list: T[]): T => list[Math.floor(Math.random() * list.length)];
+const int = (min: number, max: number) => min + Math.floor(Math.random() * (max - min + 1));
+
+function near(n: number, min: number, max: number, total: number): number[] {
+  const pool: number[] = [];
+  for (let d = -3; d <= 3; d++) {
+    const v = n + d;
+    if (d !== 0 && v >= min && v <= max) pool.push(v);
+  }
+  return shuffle([n, ...shuffle(pool).slice(0, total - 1)]);
+}
+
+const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+
+const THINGS: Array<[string, string, string]> = [
+  ["🍎", "apel", "apples"], ["⭐", "bintang", "stars"], ["🐟", "ikan", "fish"], ["🎈", "balon", "balloons"],
+  ["🍌", "pisang", "bananas"], ["🚗", "mobil", "cars"], ["🌸", "bunga", "flowers"], ["🐥", "anak ayam", "chicks"],
+];
+
+const FAMILY = ["brother", "father", "grandmother", "mother", "sister"];
+const CLASSROOM = ["desk", "whiteboard", "pencil", "eraser"];
+const ACTIVITY = ["cooking", "mopping the floor", "washing the dishes", "sweeping the floor", "making the bed"];
+const SPELL_WORDS = [...FAMILY, ...CLASSROOM, "classroom", "library", "canteen", "teacher", "librarian", "kind", "patient"];
+
+const PAIRS: Array<{ group: string; q: string; a: string }> = [
+  { group: "name", q: "What is your name?", a: "My name is Bara." },
+  { group: "age", q: "How old are you?", a: "I am eight years old." },
+  { group: "from", q: "Where are you from?", a: "I am from Malang." },
+  { group: "doing", q: "What are you doing?", a: "I am making the bed." },
+  { group: "doing", q: "What is she doing?", a: "She is sweeping the floor." },
+  { group: "where", q: "Where is the pencil?", a: "It is in the pencil case." },
+  { group: "this", q: "What is this?", a: "This is a desk." },
+  { group: "who", q: "Who is she?", a: "She is my mother." },
+  { group: "like", q: "What is he like?", a: "He is kind." },
+];
+
+function misspell(word: string): string[] {
+  const out = new Set<string>();
+  const letters = word.split("");
+  for (let tries = 0; tries < 40 && out.size < 2; tries++) {
+    const i = int(1, letters.length - 2);
+    const copy = [...letters];
+    const mode = int(0, 2);
+    if (mode === 0 && copy[i] !== copy[i + 1]) [copy[i], copy[i + 1]] = [copy[i + 1], copy[i]];
+    else if (mode === 1) copy.splice(i, 0, copy[i]);
+    else if (mode === 2) copy.splice(i, 1);
+    const w = copy.join("");
+    if (w !== word && w.length > 2) out.add(w);
+  }
+  return [...out];
+}
+
+function make(kind: string): AutoQuestion | null {
+  switch (kind) {
+    case "count": {
+      const [emoji, name] = pick(THINGS);
+      const n = int(3, 20);
+      return {
+        subject: "Matematika", skill_id: "MTH-01", difficulty: n <= 10 ? "Mudah" : "Sedang",
+        prompt: "Berapa banyak " + name + " pada gambar?",
+        options: near(n, 1, 25, 3).map(String), answer: String(n),
+        explain: "Hitung satu per satu. Ada " + n + " " + name + ".",
+        visual: { t: "count", emoji, n },
+      };
+    }
+    case "fraction": {
+      const parts = pick([1, 2, 4]);
+      const answer = parts === 1 ? "1 utuh" : parts === 2 ? "1/2" : "1/4";
+      return {
+        subject: "Matematika", skill_id: "MTH-09", difficulty: "Sedang",
+        prompt: "Bagian yang berwarna biru menunjukkan pecahan...",
+        options: shuffle(["1/2", "1/4", "1 utuh"]), answer,
+        explain: parts === 1 ? "Seluruh bagian berwarna, jadi 1 utuh." : "Gambar dibagi " + parts + " sama besar dan 1 bagian berwarna, jadi " + answer + ".",
+        visual: { t: "fraction", shape: pick(["circle", "rect"]), parts, shadedIndex: int(0, parts - 1) },
+      };
+    }
+    case "clock": {
+      const h = int(1, 12);
+      return {
+        subject: "Matematika", skill_id: "MTH-10", difficulty: "Sedang",
+        prompt: "Jam di atas menunjukkan pukul berapa?",
+        options: near(h, 1, 12, 3).map((x) => "Pukul " + x), answer: "Pukul " + h,
+        explain: "Jarum pendek menunjuk angka " + h + " dan jarum panjang menunjuk angka 12, jadi pukul " + h + " tepat.",
+        visual: { t: "clock", h },
+      };
+    }
+    case "pattern": {
+      const sets = [["🔴", "🔵", "🟡", "🟢"], ["🍎", "🍌", "🍇", "🍓"], ["⭐", "🌙", "☀️", "☁️"], ["🐱", "🐶", "🐟", "🐥"]];
+      const set = shuffle(pick(sets));
+      const unit = int(2, 3);
+      const base = set.slice(0, unit);
+      const len = unit === 2 ? int(5, 7) : int(7, 8);
+      const items = Array.from({ length: len }, (_, i) => base[i % unit]);
+      const next = base[len % unit];
+      const others = shuffle(set.filter((x) => x !== next)).slice(0, 2);
+      return {
+        subject: "Matematika", skill_id: "MTH-08", difficulty: unit === 2 ? "Mudah" : "Sedang",
+        prompt: "Gambar apa yang cocok menggantikan tanda tanya (?)",
+        options: shuffle([next, ...others]), answer: next,
+        explain: "Pola ini berulang. Gambar berikutnya adalah " + next + ".",
+        visual: { t: "pattern", items },
+      };
+    }
+    case "shape": {
+      const names = ["lingkaran", "segitiga", "persegi", "persegi panjang"];
+      const name = pick(names);
+      const color = pick(["#ef476f", "#ffb703", "#4aa3ff", "#8ac926", "#9b5de5", "#ff7a1a"]);
+      return {
+        subject: "Matematika", skill_id: "MTH-11", difficulty: "Mudah",
+        prompt: "Gambar di atas berbentuk apa?",
+        options: shuffle([name, ...shuffle(names.filter((x) => x !== name)).slice(0, 2)]), answer: name,
+        explain: "Bangun ini bernama " + name + ".",
+        visual: { t: "shape", name, color },
+      };
+    }
+    case "pictogram": {
+      const fruits: Array<[string, string]> = [["🍎", "Apel"], ["🍌", "Pisang"], ["🍇", "Anggur"], ["🍓", "Stroberi"]];
+      const cats = shuffle(fruits).slice(0, int(3, 4));
+      const counts = shuffle([1, 2, 3, 4, 5, 6]).slice(0, cats.length);
+      const items = cats.map((c, i) => ({ emoji: c[0], label: c[1], n: counts[i] }));
+      const visual = { t: "pictogram", items };
+      if (Math.random() < 0.5) {
+        const top = items.reduce((a, b) => (b.n > a.n ? b : a));
+        const wrong = shuffle(items.filter((x) => x.label !== top.label)).slice(0, 2).map((x) => x.label);
+        return {
+          subject: "Matematika", skill_id: "MTH-12", difficulty: "Mudah",
+          prompt: "Buah apa yang paling banyak?", options: shuffle([top.label, ...wrong]), answer: top.label,
+          explain: top.label + " paling banyak, yaitu " + top.n + ".", visual,
+        };
+      }
+      const t = pick(items);
+      return {
+        subject: "Matematika", skill_id: "MTH-12", difficulty: "Mudah",
+        prompt: "Berapa banyak " + t.label.toLowerCase() + "?", options: near(t.n, 1, 8, 3).map(String), answer: String(t.n),
+        explain: "Hitung gambarnya. Ada " + t.n + " " + t.label.toLowerCase() + ".", visual,
+      };
+    }
+    case "eng_count": {
+      const [emoji, , plural] = pick(THINGS);
+      const n = int(1, 10);
+      return {
+        subject: "English", skill_id: "ENG-U3-01", difficulty: "Mudah",
+        prompt: "How many " + plural + " are there?",
+        options: near(n, 1, 10, 4).map((x) => WORDS[x]), answer: WORDS[n],
+        explain: "Ada " + n + " benda. Angka " + n + " dalam bahasa Inggris: " + WORDS[n] + ".",
+        visual: { t: "count", emoji, n },
+      };
+    }
+    case "eng_listen_number": {
+      const n = int(1, 10);
+      return {
+        subject: "English", skill_id: "ENG-U3-01", difficulty: "Mudah",
+        prompt: "Dengarkan. Angka berapa yang kamu dengar?",
+        options: near(n, 1, 10, 4).map(String), answer: String(n),
+        explain: "Yang diucapkan adalah \"" + WORDS[n] + "\", artinya " + n + ".", audio: WORDS[n],
+      };
+    }
+    case "eng_listen_word": {
+      const group = pick([{ w: FAMILY, s: "ENG-U1-01" }, { w: CLASSROOM, s: "ENG-U2-01" }, { w: ACTIVITY, s: "ENG-U4-01" }]);
+      const word = pick(group.w);
+      return {
+        subject: "English", skill_id: group.s, difficulty: "Sedang",
+        prompt: "Dengarkan. Kata apa yang kamu dengar?",
+        options: shuffle([word, ...shuffle(group.w.filter((x) => x !== word)).slice(0, 3)]), answer: word,
+        explain: "Kata yang diucapkan adalah \"" + word + "\".", audio: word,
+      };
+    }
+    case "eng_listen_spelling": {
+      const word = pick(SPELL_WORDS);
+      const wrong = misspell(word);
+      if (wrong.length < 2) return null;
+      return {
+        subject: "English", skill_id: "ENG-U1-01", difficulty: "Sedang",
+        prompt: "Dengarkan. Bagaimana cara menulis kata yang kamu dengar?",
+        options: shuffle([word, ...wrong]), answer: word,
+        explain: "Tulisan yang benar adalah \"" + word + "\". Kadang cara menulis dan cara mengucapkan berbeda.", audio: word,
+      };
+    }
+    case "eng_listen_expression": {
+      const p = pick(PAIRS);
+      const wrong = shuffle(PAIRS.filter((x) => x.group !== p.group)).slice(0, 3).map((x) => x.a);
+      return {
+        subject: "English", skill_id: "ENG-U1-02", difficulty: "Sedang",
+        prompt: "Dengarkan pertanyaan. Jawaban mana yang tepat?",
+        options: shuffle([p.a, ...wrong]), answer: p.a,
+        explain: "Pertanyaannya: \"" + p.q + "\". Jawaban yang tepat: \"" + p.a + "\".", audio: p.q,
+      };
+    }
+  }
+  return null;
+}
+
+/** Buat sampai `count` soal berbeda dari jenis `kind`, dan lewati yang sudah ada (existingKeys). */
+export function makeBatch(kind: string, count: number, existingKeys: Set<string>): AutoQuestion[] {
+  const result: AutoQuestion[] = [];
+  const seen = new Set(existingKeys);
+  for (let tries = 0; tries < count * 40 && result.length < count; tries++) {
+    const q = make(kind);
+    if (!q) continue;
+    const key = questionKey({ prompt: q.prompt, visual: q.visual, audio: q.audio });
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(q);
+  }
+  return result;
+}

@@ -62,3 +62,6 @@ where id in (
 
 -- KALAU SALAH HAPUS, kembalikan dari cadangan:
 -- insert into questions select * from questions_backup_20261210 on conflict do nothing;
+
+-- CATATAN: setelah ada soal bergambar, JANGAN jalankan LANGKAH 3A dan 3B lagi.
+-- 3A akan menghapus soal bergambar, dan 3B menganggap soal bergambar sebagai kembar.

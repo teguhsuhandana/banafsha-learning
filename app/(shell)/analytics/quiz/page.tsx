@@ -4,6 +4,7 @@ import { useEffect, useState, Suspense, useRef } from "react";
 import { supabase } from "@/lib/supabase";
 import { useSearchParams, useRouter } from "next/navigation";
 import { Heart, Timer, XCircle, CheckCircle2 } from "lucide-react";
+import { AudioButton, QuestionVisual } from "@/components/kid/question-media";
 import { dedupeByPrompt, isGoodQuestion, parseOptions, pickFresh, shuffle } from "@/lib/question-pool";
 
 function QuizContent() {
@@ -37,7 +38,6 @@ function QuizContent() {
           .from("questions")
           .select("*")
           .eq("subject", subjectFilter)
-          .is("audio", null)
           .range(from, from + 999);
         if (error || !data) break;
         all.push(...data);
@@ -65,12 +65,12 @@ function QuizContent() {
       }
 
       // Urutan pilihan jawaban juga diacak.
-      setQuestions(
-        result.picked.map((q) => {
-          const opts = parseOptions(q.options_json);
-          return opts.length > 0 ? { ...q, options_json: shuffle(opts) } : q;
-        }),
-      );
+      const prepared = result.picked.map((q) => {
+        const opts = parseOptions(q.options_json);
+        return opts.length > 0 ? { ...q, options_json: shuffle(opts) } : q;
+      });
+      setQuestions(prepared);
+      setTimeLeft(prepared[0]?.audio ? 45 : 30);
       setLoading(false);
     }
     fetchQuestions();
@@ -184,7 +184,7 @@ function QuizContent() {
     if (currentIndex + 1 < questions.length) {
       setCurrentIndex(currentIndex + 1);
       setSelectedAnswer(null);
-      setTimeLeft(30);
+      setTimeLeft(questions[currentIndex + 1]?.audio ? 45 : 30);
     } else {
       setIsFinished(true);
     }
@@ -275,6 +275,8 @@ function QuizContent() {
       </div>
 
       <div className="p-8 border rounded-2xl shadow-md bg-card">
+        {currentQ.visual ? <QuestionVisual visual={currentQ.visual} /> : null}
+        {currentQ.audio ? <AudioButton key={currentQ.id} text={String(currentQ.audio)} /> : null}
         <h2 className="text-2xl font-bold mb-8 text-foreground">{currentQ.prompt}</h2>
         
         <div className="grid gap-4">

@@ -3,7 +3,8 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 import { Loader2 } from "lucide-react";
-import { isGoodQuestion, normalizeText } from "@/lib/question-pool";
+import { isGoodQuestion, normalizeText, questionKey } from "@/lib/question-pool";
+import { AUTO_KINDS, makeBatch } from "@/lib/auto-questions";
 import {
   SYSTEM_GENERIC,
   SYSTEM_SOLVER,
@@ -45,6 +46,9 @@ export default function GeneratorPage() {
   const [materialText, setMaterialText] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
   const [logs, setLogs] = useState<string[]>([]);
+  const [autoKind, setAutoKind] = useState("");
+  const [autoCount, setAutoCount] = useState(10);
+  const [autoBusy, setAutoBusy] = useState(false);
 
   useEffect(() => {
     async function fetchSkills() {
@@ -164,6 +168,57 @@ export default function GeneratorPage() {
     }
   };
 
+  const addAuto = async () => {
+    const kinds = AUTO_KINDS.filter((k) => k.subject === subject);
+    const kind = kinds.find((k) => k.id === autoKind) ?? kinds[0];
+    if (!kind) return;
+    setAutoBusy(true);
+    setLogs(["⏳ Memeriksa soal yang sudah ada..."]);
+    try {
+      const existing = new Set<string>();
+      for (let from = 0; from < 10000; from += 1000) {
+        let res: any = await supabase.from("questions").select("prompt, audio, visual").eq("subject", kind.subject).range(from, from + 999);
+        if (res.error) res = await supabase.from("questions").select("prompt, audio").eq("subject", kind.subject).range(from, from + 999);
+        const rows: any[] | null = res.data;
+        if (!rows) break;
+        rows.forEach((r) => existing.add(questionKey(r)));
+        if (rows.length < 1000) break;
+      }
+      const batch = makeBatch(kind.id, autoCount, existing);
+      if (batch.length === 0) throw new Error("Semua variasi jenis ini sudah ada di bank soal. Pilih jenis lain.");
+      const stamp = Date.now();
+      const payload = batch.map((q, i) => {
+        const row: Record<string, unknown> = {
+          id: "AUTO-" + stamp + "-" + i,
+          skill_id: q.skill_id,
+          subject: q.subject,
+          q_type: "MCQ",
+          difficulty: q.difficulty,
+          prompt: q.prompt,
+          options_json: q.options,
+          answer: q.answer,
+          explain: q.explain,
+        };
+        if (q.audio) row.audio = q.audio;
+        if (q.visual) row.visual = q.visual;
+        return row;
+      });
+      const { error } = await supabase.from("questions").insert(payload);
+      if (error) {
+        if (/visual/i.test(error.message)) {
+          throw new Error("Kolom 'visual' belum ada di database. Jalankan dulu perintah dari file docs/tambah-kolom-gambar.sql di Supabase.");
+        }
+        throw error;
+      }
+      log("🎉 " + payload.length + " soal ditambahkan (" + kind.label + ")." + (batch.length < autoCount ? " Variasi jenis ini hampir habis." : ""));
+    } catch (e: any) {
+      log("❌ " + (e?.message || "Terjadi kesalahan."));
+    } finally {
+      setAutoBusy(false);
+    }
+  };
+
+  const autoKinds = AUTO_KINDS.filter((k) => k.subject === subject);
   const uniqueSubjects = [...new Set(skills.map((s) => s.subject))];
   const filteredSkills = skills.filter((s) => s.subject === subject);
   const scopes = scopesFor(subject);
@@ -267,6 +322,38 @@ export default function GeneratorPage() {
           {isGenerating ? (<><Loader2 className="animate-spin" /> Memproses AI...</>) : "✨ Buat Soal"}
         </button>
       </div>
+
+      {autoKinds.length > 0 && (
+        <div className="space-y-4 rounded-3xl bg-card p-6 shadow-sm">
+          <div>
+            <h2 className="text-xl font-bold">🖼️ Soal Bergambar dan Audio (otomatis)</h2>
+            <p className="text-sm text-muted-foreground">Dibuat oleh program, bukan AI, jadi kunci jawabannya pasti benar.</p>
+          </div>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <select
+              value={autoKinds.some((k) => k.id === autoKind) ? autoKind : autoKinds[0].id}
+              onChange={(e) => setAutoKind(e.target.value)}
+              className="rounded-2xl border bg-card p-3 md:col-span-2"
+            >
+              {autoKinds.map((k) => (
+                <option key={k.id} value={k.id}>{k.label}</option>
+              ))}
+            </select>
+            <select value={autoCount} onChange={(e) => setAutoCount(Number(e.target.value))} className="rounded-2xl border bg-card p-3">
+              <option value={5}>5 soal</option>
+              <option value={10}>10 soal</option>
+              <option value={20}>20 soal</option>
+            </select>
+          </div>
+          <button
+            onClick={addAuto}
+            disabled={autoBusy}
+            className="w-full rounded-full bg-secondary py-3 text-lg font-bold text-secondary-foreground hover:opacity-90 disabled:opacity-50"
+          >
+            {autoBusy ? "Menambah..." : "➕ Tambah ke Bank Soal"}
+          </button>
+        </div>
+      )}
 
       {logs.length > 0 && (
         <div className="space-y-2 rounded-3xl bg-gray-900 p-6 font-mono text-sm text-green-400 shadow-lg">

@@ -3,7 +3,6 @@
 import {
   Sidebar,
   SidebarContent,
-  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarHeader,
@@ -18,9 +17,7 @@ import { Link, usePathname } from "../framework"
 import { useCustomizer } from "../customizer/customizer-provider"
 import { isActive } from "./nav-active"
 import { NavMain } from "./nav-main"
-import { NavUser } from "./nav-user"
 import type { ShellConfig } from "./types"
-import { WorkspaceSwitcher } from "./workspace-switcher"
 
 export function AppSidebar({ config, badges }: { config: ShellConfig; badges: Record<string, number> }) {
   const variant = useCustomizer((state) => state.sidebarVariant)
@@ -32,7 +29,13 @@ export function AppSidebar({ config, badges }: { config: ShellConfig; badges: Re
   return (
     <Sidebar variant={variant} collapsible={collapsible} side={direction === "rtl" ? "right" : "left"}>
       <SidebarHeader>
-        <WorkspaceSwitcher workspaces={config.workspaces} labels={config.workspaceLabels} />
+        <div className="flex items-center gap-3 px-2 py-1">
+          <span className="flex size-11 items-center justify-center rounded-full bg-primary text-2xl" aria-hidden="true">🦉</span>
+          <div className="leading-tight">
+            <p className="text-xl font-bold">BANAFSHA</p>
+            <p className="text-sm text-muted-foreground">Belajar Seru</p>
+          </div>
+        </div>
       </SidebarHeader>
       <SidebarContent>
         {/* A real box, not display: contents (some screen readers drop those): the nav is the links' landmark. */}
@@ -57,9 +60,6 @@ export function AppSidebar({ config, badges }: { config: ShellConfig; badges: Re
           </SidebarGroup>
         </nav>
       </SidebarContent>
-      <SidebarFooter>
-        <NavUser user={config.user} />
-      </SidebarFooter>
       <SidebarRail />
     </Sidebar>
   )

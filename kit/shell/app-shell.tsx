@@ -1,49 +1,24 @@
 "use client"
 
-import { MenuIcon, SearchIcon } from "lucide-react"
+import { MenuIcon } from "lucide-react"
 import { useState } from "react"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { Kbd, KbdGroup } from "@/components/ui/kbd"
 import { Separator } from "@/components/ui/separator"
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"
 import { cn } from "@/lib/utils"
 
 import { Link } from "../framework"
-import { useCommandMenu } from "../command/command-menu"
 import { useCustomizer } from "../customizer/customizer-provider"
-import { CustomizerPanel } from "../customizer/customizer-panel"
 import { AppSidebar } from "./app-sidebar"
 import { BreadcrumbLabelProvider, Breadcrumbs, titleFor } from "./breadcrumbs"
 import { ModeToggle } from "./mode-toggle"
 import { initials, UserMenuContent } from "./nav-user"
 import { TopNav } from "./top-nav"
 import type { ShellConfig } from "./types"
-
-function SearchButton() {
-  const { setOpen } = useCommandMenu()
-  return (
-    <Button
-      variant="outline"
-      className="w-9 justify-center px-0 text-muted-foreground sm:w-56 sm:justify-between sm:px-2.5"
-      onClick={() => setOpen(true)}
-      aria-keyshortcuts="Meta+K Control+K"
-    >
-      {/* The visible word is the name (no aria-label), so the name always matches what is on screen. */}
-      <span className="flex items-center gap-2">
-        <SearchIcon />
-        <span className="sr-only sm:not-sr-only">Search…</span>
-      </span>
-      <KbdGroup aria-hidden className="hidden sm:inline-flex">
-        <Kbd>⌘</Kbd>
-        <Kbd>K</Kbd>
-      </KbdGroup>
-    </Button>
-  )
-}
 
 export interface AppShellProps {
   config: ShellConfig
@@ -80,10 +55,8 @@ export function AppShell({ config, badges, actions, aside, home: homeTitle, chil
 
   const toolbar = (
     <div className="ms-auto flex items-center gap-1">
-      <SearchButton />
       {actions}
       <ModeToggle />
-      <CustomizerPanel />
     </div>
   )
 

@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { supabase } from "@/lib/supabase";
 import type { CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 
@@ -34,9 +35,32 @@ export default function LatihanSetup() {
   const [subject, setSubject] = useState("Matematika");
   const [questionCount, setQuestionCount] = useState("10");
   const [loading, setLoading] = useState(false);
+  const [names, setNames] = useState<string[]>([]);
+
+  useEffect(() => {
+    async function loadNames() {
+      let local: string[] = [];
+      try {
+        local = JSON.parse(localStorage.getItem("banafsha-names") || "[]");
+      } catch {
+        local = [];
+      }
+      const { data } = await supabase.from("quiz_attempts").select("student_name").order("created_at", { ascending: false }).limit(500);
+      const fromDb = (data || []).map((r: { student_name: string | null }) => (r.student_name || "").trim());
+      setNames([...new Set([...local, ...fromDb].filter((n) => n && n !== "Siswa"))].slice(0, 12));
+    }
+    loadNames();
+  }, []);
 
   function handleStart() {
     setLoading(true);
+    try {
+      const mine = studentName.trim();
+      const saved: string[] = JSON.parse(localStorage.getItem("banafsha-names") || "[]");
+      localStorage.setItem("banafsha-names", JSON.stringify([mine, ...saved.filter((n) => n !== mine)].slice(0, 20)));
+    } catch {
+      // abaikan jika penyimpanan browser tidak tersedia
+    }
     // Menuju halaman quiz yang ada Nyawa & Timernya
     const params = new URLSearchParams({ subject, count: questionCount, student: studentName });
     router.push("/analytics/quiz?" + params.toString());
@@ -62,6 +86,23 @@ export default function LatihanSetup() {
           placeholder="Tulis namamu di sini"
           className="w-full rounded-2xl border-2 border-border bg-background p-3 text-lg outline-none focus:border-primary"
         />
+        {names.length > 0 && (
+          <div className="mt-4">
+            <p className="mb-2 text-sm font-medium text-muted-foreground">Atau pilih namamu:</p>
+            <div className="flex flex-wrap gap-2">
+              {names.map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  onClick={() => setStudentName(n)}
+                  className={"rounded-full border-2 px-4 py-1 font-bold transition hover:-translate-y-0.5 " + (studentName === n ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background")}
+                >
+                  👤 {n}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       <section className="rounded-3xl bg-card p-6 shadow-sm" aria-labelledby="pilih-pelajaran">

@@ -2,7 +2,6 @@ import {
   BarChart3Icon,
   BookOpenIcon,
   LayoutDashboardIcon,
-  SettingsIcon,
   UsersIcon,
   LibraryIcon,
   HistoryIcon,
@@ -35,6 +34,4 @@ export const NAV: NavGroup[] = [
   },
 ]
 
-export const SECONDARY_NAV: NavLink[] = [
-  { title: "Pengaturan", href: "/settings", icon: SettingsIcon, shortcut: "s" },
-]
+export const SECONDARY_NAV: NavLink[] = []

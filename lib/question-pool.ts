@@ -42,12 +42,13 @@ export function isGoodQuestion(q: PoolQuestion): boolean {
   const prompt = (q.prompt ?? "").trim();
   if (prompt.length < 8 || prompt.length > 260) return false;
   if (/```|\*\*|^berikut|^tentu|json/i.test(prompt)) return false;
-  if (needsVisualOrAudio(prompt)) return false;
+  const hasMedia = (q.visual !== undefined && q.visual !== null && q.visual !== "") || (typeof q.audio === "string" && q.audio.trim().length > 0);
+  if (!hasMedia && needsVisualOrAudio(prompt)) return false;
 
   const options = parseOptions(q.options_json);
   if (options.length < 3 || options.length > 4) return false;
   if (options.some((o) => o.length === 0 || o.length > 70)) return false;
-  if (new Set(options.map(normalizeText)).size !== options.length) return false;
+  if (new Set(options.map((o) => normalizeText(o) || o)).size !== options.length) return false;
 
   const answer = (q.answer ?? "").trim();
   if (!answer) return false;
@@ -63,13 +64,22 @@ export function shuffle<T>(items: T[]): T[] {
   return arr;
 }
 
+/** Kunci pembeda soal: kalimat + gambar + suara (soal bergambar boleh punya kalimat sama). */
+export function questionKey(q: { prompt?: unknown; visual?: unknown; audio?: unknown }): string {
+  return (
+    normalizeText(String(q.prompt ?? "")) + "|" +
+    (q.visual ? JSON.stringify(q.visual) : "") + "|" +
+    normalizeText(String(q.audio ?? ""))
+  );
+}
+
 /** Buang soal kembar (kalimat sama setelah dirapikan), simpan yang pertama. */
 export function dedupeByPrompt<T extends PoolQuestion>(list: T[]): T[] {
   const seen = new Set<string>();
   const result: T[] = [];
   for (const q of list) {
-    const key = normalizeText(q.prompt ?? "");
-    if (!key || seen.has(key)) continue;
+    const key = questionKey(q);
+    if (!normalizeText(q.prompt ?? "") || seen.has(key)) continue;
     seen.add(key);
     result.push(q);
   }
