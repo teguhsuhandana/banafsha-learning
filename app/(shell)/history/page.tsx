@@ -39,7 +39,7 @@ export default function HistoryPage() {
   return (
     <div className="p-8 max-w-5xl mx-auto mt-4 space-y-8">
       <div>
-        <h1 className="text-3xl font-bold text-foreground">Riwayat Belajar</h1>
+        <h1 className="text-3xl font-bold text-foreground">🏆 Riwayat Belajar</h1>
         <p className="text-muted-foreground mt-1">Pantau skor dan pelajari kembali kesalahan yang pernah dibuat.</p>
       </div>
 

@@ -37,7 +37,7 @@ export default function PrintPage() {
       {/* PANEL PENGATURAN (Disembunyikan saat dicetak) */}
       <div className="print:hidden space-y-6">
         <div>
-          <h1 className="text-3xl font-bold text-foreground">Generator Lembar Cetak</h1>
+          <h1 className="text-3xl font-bold text-foreground">🖨️ Cetak Lembar Soal</h1>
           <p className="text-muted-foreground mt-1">Buat lembar soal untuk dicetak atau disimpan sebagai PDF.</p>
         </div>
 

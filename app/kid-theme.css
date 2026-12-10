@@ -6,76 +6,76 @@
  */
 
 html:root {
-  --radius: 1rem;
-  --font-sans: var(--font-fredoka), var(--font-hanken), ui-sans-serif, system-ui, sans-serif;
+  --radius: 1rem !important;
+  --font-sans: var(--font-fredoka), var(--font-hanken), ui-sans-serif, system-ui, sans-serif !important;
 
-  --background: oklch(0.955 0.04 225);
-  --foreground: oklch(0.26 0.07 255);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.26 0.07 255);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.26 0.07 255);
-  --primary: oklch(0.54 0.2 255);
-  --primary-foreground: oklch(0.99 0.01 255);
-  --secondary: oklch(0.95 0.08 95);
-  --secondary-foreground: oklch(0.3 0.07 70);
-  --muted: oklch(0.94 0.03 225);
-  --muted-foreground: oklch(0.44 0.07 250);
-  --accent: oklch(0.94 0.06 340);
-  --accent-foreground: oklch(0.4 0.18 345);
-  --border: oklch(0.87 0.05 230);
-  --input: oklch(0.84 0.06 230);
-  --ring: oklch(0.54 0.2 255);
+  --background: oklch(0.955 0.04 225) !important;
+  --foreground: oklch(0.26 0.07 255) !important;
+  --card: oklch(1 0 0) !important;
+  --card-foreground: oklch(0.26 0.07 255) !important;
+  --popover: oklch(1 0 0) !important;
+  --popover-foreground: oklch(0.26 0.07 255) !important;
+  --primary: oklch(0.54 0.2 255) !important;
+  --primary-foreground: oklch(0.99 0.01 255) !important;
+  --secondary: oklch(0.95 0.08 95) !important;
+  --secondary-foreground: oklch(0.3 0.07 70) !important;
+  --muted: oklch(0.94 0.03 225) !important;
+  --muted-foreground: oklch(0.44 0.07 250) !important;
+  --accent: oklch(0.94 0.06 340) !important;
+  --accent-foreground: oklch(0.4 0.18 345) !important;
+  --border: oklch(0.87 0.05 230) !important;
+  --input: oklch(0.84 0.06 230) !important;
+  --ring: oklch(0.54 0.2 255) !important;
 
   /* Grafik: biru, pink, oranye, hijau, ungu */
-  --chart-1: oklch(0.58 0.2 255);
-  --chart-2: oklch(0.65 0.22 5);
-  --chart-3: oklch(0.75 0.17 60);
-  --chart-4: oklch(0.7 0.19 135);
-  --chart-5: oklch(0.58 0.22 300);
+  --chart-1: oklch(0.58 0.2 255) !important;
+  --chart-2: oklch(0.65 0.22 5) !important;
+  --chart-3: oklch(0.75 0.17 60) !important;
+  --chart-4: oklch(0.7 0.19 135) !important;
+  --chart-5: oklch(0.58 0.22 300) !important;
 
-  --page: var(--background);
-  --sidebar: oklch(0.92 0.06 225);
-  --sidebar-foreground: oklch(0.26 0.07 255);
-  --sidebar-primary: oklch(0.54 0.2 255);
-  --sidebar-primary-foreground: oklch(0.99 0.01 255);
-  --sidebar-accent: oklch(0.9 0.12 95);
-  --sidebar-accent-foreground: oklch(0.3 0.07 70);
-  --sidebar-border: oklch(0.85 0.06 230);
-  --sidebar-ring: oklch(0.54 0.2 255);
+  --page: transparent !important;
+  --sidebar: oklch(0.92 0.06 225) !important;
+  --sidebar-foreground: oklch(0.26 0.07 255) !important;
+  --sidebar-primary: oklch(0.54 0.2 255) !important;
+  --sidebar-primary-foreground: oklch(0.99 0.01 255) !important;
+  --sidebar-accent: oklch(0.9 0.12 95) !important;
+  --sidebar-accent-foreground: oklch(0.3 0.07 70) !important;
+  --sidebar-border: oklch(0.85 0.06 230) !important;
+  --sidebar-ring: oklch(0.54 0.2 255) !important;
 
   /* Warna menu bulat di dashboard */
-  --kid-yellow: oklch(0.8 0.17 80);
-  --kid-pink: oklch(0.65 0.22 5);
-  --kid-blue: oklch(0.62 0.18 245);
-  --kid-green: oklch(0.68 0.19 140);
-  --kid-purple: oklch(0.58 0.22 300);
-  --kid-orange: oklch(0.72 0.19 50);
+  --kid-yellow: oklch(0.8 0.17 80) !important;
+  --kid-pink: oklch(0.65 0.22 5) !important;
+  --kid-blue: oklch(0.62 0.18 245) !important;
+  --kid-green: oklch(0.68 0.19 140) !important;
+  --kid-purple: oklch(0.58 0.22 300) !important;
+  --kid-orange: oklch(0.72 0.19 50) !important;
 }
 
 html.dark {
-  --background: oklch(0.2 0.05 255);
-  --foreground: oklch(0.96 0.015 240);
-  --card: oklch(0.26 0.06 255);
-  --card-foreground: oklch(0.96 0.015 240);
-  --popover: oklch(0.28 0.06 255);
-  --popover-foreground: oklch(0.96 0.015 240);
-  --primary: oklch(0.72 0.16 250);
-  --primary-foreground: oklch(0.2 0.05 255);
-  --secondary: oklch(0.32 0.06 255);
-  --secondary-foreground: oklch(0.96 0.015 240);
-  --muted: oklch(0.3 0.05 255);
-  --muted-foreground: oklch(0.78 0.05 240);
-  --accent: oklch(0.34 0.09 340);
-  --accent-foreground: oklch(0.9 0.08 340);
-  --border: oklch(0.36 0.06 255);
-  --input: oklch(0.4 0.06 255);
-  --ring: oklch(0.72 0.16 250);
-  --page: var(--background);
-  --sidebar: oklch(0.17 0.05 255);
-  --sidebar-accent: oklch(0.32 0.08 90);
-  --sidebar-accent-foreground: oklch(0.95 0.05 90);
-  --sidebar-border: oklch(0.32 0.05 255);
+  --background: oklch(0.2 0.05 255) !important;
+  --foreground: oklch(0.96 0.015 240) !important;
+  --card: oklch(0.26 0.06 255) !important;
+  --card-foreground: oklch(0.96 0.015 240) !important;
+  --popover: oklch(0.28 0.06 255) !important;
+  --popover-foreground: oklch(0.96 0.015 240) !important;
+  --primary: oklch(0.72 0.16 250) !important;
+  --primary-foreground: oklch(0.2 0.05 255) !important;
+  --secondary: oklch(0.32 0.06 255) !important;
+  --secondary-foreground: oklch(0.96 0.015 240) !important;
+  --muted: oklch(0.3 0.05 255) !important;
+  --muted-foreground: oklch(0.78 0.05 240) !important;
+  --accent: oklch(0.34 0.09 340) !important;
+  --accent-foreground: oklch(0.9 0.08 340) !important;
+  --border: oklch(0.36 0.06 255) !important;
+  --input: oklch(0.4 0.06 255) !important;
+  --ring: oklch(0.72 0.16 250) !important;
+  --page: transparent !important;
+  --sidebar: oklch(0.17 0.05 255) !important;
+  --sidebar-accent: oklch(0.32 0.08 90) !important;
+  --sidebar-accent-foreground: oklch(0.95 0.05 90) !important;
+  --sidebar-border: oklch(0.32 0.05 255) !important;
 }
 
 /* Latar langit halus di belakang semua halaman */
@@ -137,3 +137,74 @@ body {
 @media (width < 40rem) {
   .kid-bubble { --size: 8.25rem; }
 }
+
+/* ===== Menu samping ceria ===== */
+[data-slot="sidebar-inner"] {
+  background: linear-gradient(180deg, oklch(0.9 0.08 225), oklch(0.95 0.07 95)) !important;
+}
+.dark [data-slot="sidebar-inner"] {
+  background: linear-gradient(180deg, oklch(0.25 0.07 255), oklch(0.22 0.06 300)) !important;
+}
+[data-sidebar="menu-item"] > a {
+  --ic: var(--kid-blue);
+  gap: 0.75rem;
+  padding: 0.6rem 0.9rem;
+  border-radius: 9999px;
+  font-size: 1.05rem;
+  font-weight: 700;
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+[data-sidebar="menu-item"] > a > svg { display: none; }
+[data-sidebar="menu-item"] > a::before {
+  font-size: 1.5rem;
+  line-height: 1;
+  width: 2rem;
+  text-align: center;
+}
+[data-sidebar="menu-item"] > a:hover {
+  background: color-mix(in oklch, var(--ic) 30%, white) !important;
+  transform: translateX(4px);
+}
+[data-sidebar="menu-item"] > a[data-active] {
+  background: var(--ic) !important;
+  color: white !important;
+  text-shadow: 0 1px 0 rgb(0 0 0 / 0.25);
+  box-shadow: 0 4px 0 color-mix(in oklch, var(--ic) 60%, black);
+}
+a[href="/"]::before { content: "🏠"; }
+a[href="/analytics"]::before { content: "🎮"; }
+a[href="/skills"]::before { content: "🧩"; }
+a[href="/tasks"]::before { content: "📚"; }
+a[href="/users"]::before { content: "🌟"; }
+a[href="/history"]::before { content: "🏆"; }
+a[href="/report"]::before { content: "👨‍👩‍👧"; }
+a[href="/generator"]::before { content: "✨"; }
+a[href="/print"]::before { content: "🖨️"; }
+a[href="/settings"]::before { content: "⚙️"; }
+[data-sidebar="menu-item"] > a[href="/"] { --ic: var(--kid-green); }
+[data-sidebar="menu-item"] > a[href="/analytics"] { --ic: var(--kid-yellow); }
+[data-sidebar="menu-item"] > a[href="/skills"] { --ic: var(--kid-pink); }
+[data-sidebar="menu-item"] > a[href="/tasks"] { --ic: var(--kid-blue); }
+[data-sidebar="menu-item"] > a[href="/users"] { --ic: var(--kid-orange); }
+[data-sidebar="menu-item"] > a[href="/history"] { --ic: var(--kid-purple); }
+[data-sidebar="menu-item"] > a[href="/report"] { --ic: var(--kid-green); }
+[data-sidebar="menu-item"] > a[href="/generator"] { --ic: var(--kid-pink); }
+[data-sidebar="menu-item"] > a[href="/print"] { --ic: var(--kid-blue); }
+[data-sidebar="menu-item"] > a[href="/settings"] { --ic: var(--kid-purple); }
+[data-slot="sidebar-group-label"] {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--kid-purple);
+}
+
+/* ===== Area isi: langit ceria, kartu tebal seperti mainan ===== */
+main[data-slot="sidebar-inset"] {
+  background: linear-gradient(180deg, oklch(0.93 0.07 225), oklch(0.97 0.05 95)) !important;
+}
+.dark main[data-slot="sidebar-inset"] {
+  background: linear-gradient(180deg, oklch(0.24 0.06 255), oklch(0.2 0.05 270)) !important;
+}
+main[data-slot="sidebar-inset"] .rounded-3xl {
+  box-shadow: 0 5px 0 color-mix(in oklch, var(--primary) 20%, transparent) !important;
+}
+main[data-slot="sidebar-inset"] h1 { font-weight: 700; }

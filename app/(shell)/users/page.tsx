@@ -24,7 +24,7 @@ export default function DataSiswaPage() {
 
   return (
     <div className="p-8 max-w-4xl mx-auto space-y-8 mt-4">
-      <h1 className="text-3xl font-bold">Profil Siswa</h1>
+      <h1 className="text-3xl font-bold">🌟 Profil Siswa</h1>
 
       <div className="flex items-center gap-6 p-6 bg-card border rounded-3xl shadow-sm">
         <div className="w-24 h-24 bg-primary/10 text-primary rounded-full flex items-center justify-center text-4xl font-bold">B</div>
