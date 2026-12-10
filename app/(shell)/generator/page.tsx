@@ -2,29 +2,45 @@
 
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
-import { Sparkles, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { isGoodQuestion, normalizeText } from "@/lib/question-pool";
+import {
+  SYSTEM_GENERIC,
+  SYSTEM_SOLVER,
+  SYSTEM_V3,
+  buildGenerationPrompt,
+  checkMath,
+  mapDifficulty,
+  scopesFor,
+} from "@/lib/assessment-prompt";
 
-const SYSTEM_PROMPT = `Kamu adalah guru SD kelas 2 yang berpengalaman dengan Kurikulum Merdeka di Indonesia.
-Muridmu berumur 7-8 tahun. Buat soal yang mudah dipahami, menyenangkan, dan benar secara isi.
-ATURAN WAJIB:
-1. Kalimat soal pendek (maksimal 20 kata), kata sehari-hari, tanpa istilah sulit.
-2. Pakai konteks anak Indonesia: nama (Budi, Sari, Dimas, Ani, Rafi), jajanan, hewan, sekolah, keluarga, mainan.
-3. Setiap soal punya TEPAT 4 pilihan yang berbeda. Hanya 1 yang benar. Pilihan salah harus masuk akal, bukan asal-asalan.
-4. Kunci jawaban ditulis PERSIS sama dengan salah satu pilihan.
-5. Penjelasan 1-2 kalimat sederhana, boleh memberi semangat.
-6. Setiap soal harus berbeda: ganti angka, benda, nama, dan bentuk pertanyaan. Dilarang mengulang atau memparafrase soal yang tercantum di "SOAL YANG SUDAH ADA".
-7. Matematika: bilangan sampai 999, jumlah dan kurang, kali dan bagi sederhana, bangun datar, panjang, waktu, uang.
-   English: kosakata dasar level A1 (warna, angka, keluarga, benda kelas, hewan, makanan). Kalimat sangat singkat; penjelasan boleh berbahasa Indonesia.
-8. Jangan membuat soal yang butuh gambar, tabel, atau suara.`;
+async function askAI(prompt: string, system: string, temperature: number): Promise<string> {
+  const response = await fetch("/api/generate-soal", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ prompt, system, temperature }),
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || "Gagal menghubungi server AI");
+  return String(data.text);
+}
+
+function parseArray(text: string): any[] {
+  const match = text.match(/\[[\s\S]*\]/);
+  if (!match) throw new Error("Format dari AI tidak valid.");
+  const value = JSON.parse(match[0]);
+  if (!Array.isArray(value)) throw new Error("Format dari AI tidak valid.");
+  return value;
+}
 
 export default function GeneratorPage() {
   const [skills, setSkills] = useState<any[]>([]);
   const [loadingSkills, setLoadingSkills] = useState(true);
-  
+
   const [subject, setSubject] = useState("");
   const [skillCode, setSkillCode] = useState("");
-  const [difficulty, setDifficulty] = useState("Mudah");
+  const [scopeId, setScopeId] = useState("");
+  const [difficulty, setDifficulty] = useState("Campuran");
   const [count, setCount] = useState(10);
   const [materialText, setMaterialText] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
@@ -43,9 +59,13 @@ export default function GeneratorPage() {
     fetchSkills();
   }, []);
 
+  const log = (line: string) => setLogs((prev) => [...prev, line]);
+
   const generateWithAI = async () => {
-    if (!materialText.trim()) {
-      alert("Masukkan materi teks terlebih dahulu.");
+    const scopes = scopesFor(subject);
+    const scope = scopes.find((s) => s.id === scopeId) || null;
+    if (!scope && !materialText.trim()) {
+      alert("Pilih cakupan buku atau tulis materi terlebih dahulu.");
       return;
     }
 
@@ -53,7 +73,7 @@ export default function GeneratorPage() {
     setLogs(["⏳ Memeriksa soal yang sudah ada..."]);
 
     try {
-      // 1. Ambil kalimat soal lama untuk mencegah pengulangan.
+      // 1. Soal lama: untuk mencegah pengulangan.
       const known = new Set<string>();
       for (let from = 0; from < 10000; from += 1000) {
         const { data } = await supabase.from("questions").select("prompt").eq("subject", subject).range(from, from + 999);
@@ -61,83 +81,84 @@ export default function GeneratorPage() {
         data.forEach((row: any) => known.add(normalizeText(row.prompt || "")));
         if (data.length < 1000) break;
       }
-
       let recentQuery = supabase.from("questions").select("prompt").eq("subject", subject);
       if (skillCode) recentQuery = recentQuery.eq("skill_id", skillCode);
       const { data: recent } = await recentQuery.order("id", { ascending: false }).limit(25);
       const avoidList = (recent || []).map((r: any) => "- " + r.prompt).join("\n") || "- (belum ada)";
 
-      const levelGuide: Record<string, string> = {
-        Mudah: "Satu langkah berpikir, langsung dari materi.",
-        Sedang: "Dua langkah berpikir atau soal cerita pendek.",
-        HOTS: "Penalaran sederhana (membandingkan, mencari kesalahan, atau menebak pola) tetap sesuai kelas 2.",
-      };
-
-      const wanted = count + 5; // minta lebih banyak, karena sebagian bisa ditolak pemeriksa
-      const prompt = "Buat " + wanted + " soal pilihan ganda untuk mata pelajaran \"" + subject + "\".\n" +
-        "Tingkat kesulitan: " + difficulty + " (" + (levelGuide[difficulty] || "") + ")\n" +
-        "Materi:\n\"\"\"\n" + materialText + "\n\"\"\"\n\n" +
-        "SOAL YANG SUDAH ADA (jangan diulang atau diparafrase):\n" + avoidList + "\n\n" +
-        "Keluarkan HANYA JSON array: " +
-        "[{\"q_type\":\"MCQ\",\"difficulty\":\"" + difficulty + "\",\"prompt\":\"...\",\"options\":[\"...\",\"...\",\"...\",\"...\"],\"answer\":\"(sama persis dengan salah satu options)\",\"explain\":\"...\"}]";
-
-      setLogs((prev) => [...prev, "⏳ Menghubungi Server AI..."]);
-      const response = await fetch("/api/generate-soal", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt, system: SYSTEM_PROMPT }),
+      // 2. Buat soal (aturan Master Prompt V3).
+      const useV3 = scopes.length > 0;
+      const prompt = buildGenerationPrompt({
+        subject,
+        scope,
+        extraText: materialText,
+        difficulty,
+        count: count + 6,
+        avoidList,
+        optionCount: subject === "Matematika" ? 3 : 4,
       });
+      log("⏳ AI sedang membuat soal...");
+      const generated = parseArray(await askAI(prompt, useV3 ? SYSTEM_V3 : SYSTEM_GENERIC, 0.9));
+      log("✅ AI membuat " + generated.length + " soal. ⏳ Pemeriksaan tahap 1...");
 
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Gagal menghubungi server AI");
-
-      const jsonMatch = String(data.text).match(/\[[\s\S]*\]/);
-      if (!jsonMatch) throw new Error("Format dari AI tidak valid.");
-      const generated: any[] = JSON.parse(jsonMatch[0]);
-      setLogs((prev) => [...prev, "✅ AI membuat " + generated.length + " soal. ⏳ Memeriksa kualitas..."]);
-
-      // 2. Periksa: soal harus layak untuk anak dan tidak kembar dengan soal lama.
-      const accepted: any[] = [];
-      let rejectedBad = 0;
-      let rejectedDup = 0;
+      // 3. Pemeriksaan tahap 1 (aturan di kode).
+      const why: Record<string, number> = {};
+      const reject = (reason: string) => { why[reason] = (why[reason] || 0) + 1; };
+      const stage1: any[] = [];
       for (const q of generated) {
+        const options = Array.isArray(q.options) ? q.options.map((o: unknown) => String(o).trim()) : [];
+        const answer = String(q.answer ?? "").trim();
         const key = normalizeText(String(q.prompt || ""));
-        if (!isGoodQuestion({ id: "x", prompt: q.prompt, options_json: q.options, answer: q.answer })) {
-          rejectedBad++;
-          continue;
+        if (q.status !== "READY") reject("status bukan READY");
+        else if (q.needs_visual || q.needs_audio) reject("butuh gambar/suara");
+        else if (!isGoodQuestion({ id: "x", prompt: q.prompt, options_json: options, answer })) reject("bentuk soal rusak");
+        else if (normalizeText(String(q.recomputed_answer ?? "")) !== normalizeText(answer)) reject("hitung ulang berbeda");
+        else if (subject === "Matematika" && checkMath(String(q.prompt), answer, scope?.maxNumber) !== "ok") reject("hitungan/batas angka salah");
+        else if (known.has(key)) reject("kembar dengan soal lama");
+        else {
+          known.add(key);
+          stage1.push({ ...q, options, answer });
         }
-        if (known.has(key)) {
-          rejectedDup++;
-          continue;
-        }
-        known.add(key);
-        accepted.push(q);
-        if (accepted.length >= count) break;
       }
+      log("🔍 Lolos tahap 1: " + stage1.length + " dari " + generated.length);
+      if (stage1.length === 0) throw new Error("Semua soal ditolak. Alasan: " + JSON.stringify(why));
 
-      if (accepted.length === 0) throw new Error("Semua soal ditolak pemeriksa. Coba materi yang lebih jelas.");
-      setLogs((prev) => [...prev, "🔍 Lolos: " + accepted.length + " | Ditolak rusak: " + rejectedBad + " | Ditolak kembar: " + rejectedDup, "⏳ Menyimpan ke database..."]);
+      // 4. Pemeriksaan tahap 2: AI menjawab sendiri tanpa melihat kunci.
+      log("⏳ Pemeriksaan tahap 2 (AI menjawab sendiri)...");
+      const solverPrompt = stage1
+        .map((q, i) => (i + 1) + ". " + q.prompt + "\n   Pilihan: " + q.options.join(" | "))
+        .join("\n");
+      const solved = parseArray(await askAI(solverPrompt, SYSTEM_SOLVER, 0));
+      const accepted: any[] = [];
+      stage1.forEach((q, i) => {
+        if (normalizeText(String(solved[i] ?? "")) === normalizeText(q.answer)) accepted.push(q);
+        else reject("jawaban uji berbeda dari kunci");
+      });
+      const final = accepted.slice(0, count);
+      log("🔍 Lolos tahap 2: " + accepted.length + ". Ditolak: " + (Object.keys(why).length ? JSON.stringify(why) : "tidak ada"));
+      if (final.length === 0) throw new Error("Tidak ada soal yang lolos pemeriksaan. Coba lagi.");
 
+      // 5. Simpan.
+      log("⏳ Menyimpan ke database...");
       const stamp = Date.now();
-      const payload = accepted.map((q: any, i: number) => ({
+      const payload = final.map((q: any, i: number) => ({
         id: "AI-" + stamp + "-" + i + "-" + Math.random().toString(36).slice(2, 6),
         skill_id: skillCode || "GEN-AI",
-        subject: subject,
+        subject,
         q_type: "MCQ",
-        difficulty: q.difficulty || difficulty,
+        difficulty: mapDifficulty(q.difficulty, difficulty),
         prompt: String(q.prompt).trim(),
-        options_json: q.options.map((o: unknown) => String(o).trim()),
-        answer: String(q.answer).trim(),
-        explain: q.explain,
+        options_json: q.options,
+        answer: q.answer,
+        explain: q.explanation || q.explain || null,
       }));
-
       const { error } = await supabase.from("questions").insert(payload);
       if (error) throw error;
 
-      setLogs((prev) => [...prev, "🎉 SUKSES! " + payload.length + " soal baru telah ditambahkan."]);
+      log("🎉 SUKSES! " + payload.length + " soal baru lolos 2 pemeriksaan dan tersimpan.");
       setMaterialText("");
     } catch (error: any) {
-      setLogs((prev) => [...prev, "❌ Error: " + error.message]);
+      log("❌ " + (error?.message || "Terjadi kesalahan."));
     } finally {
       setIsGenerating(false);
     }
@@ -145,75 +166,114 @@ export default function GeneratorPage() {
 
   const uniqueSubjects = [...new Set(skills.map((s) => s.subject))];
   const filteredSkills = skills.filter((s) => s.subject === subject);
+  const scopes = scopesFor(subject);
 
   if (loadingSkills) return <div className="p-8 text-center">Memuat data...</div>;
 
   return (
-    <div className="p-8 max-w-4xl mx-auto mt-8 space-y-8">
-      <div>
-        <h1 className="text-3xl font-bold text-foreground flex items-center gap-2">
-          <Sparkles className="text-primary" /> Generator Soal AI (Gemini)
-        </h1>
-        <p className="text-muted-foreground mt-1">Buat soal baru dari teks materi menggunakan kecerdasan buatan.</p>
+    <div className="mx-auto mt-2 max-w-4xl space-y-8 p-4 sm:p-8">
+      <div className="flex items-center gap-4">
+        <span className="kid-owl text-6xl" aria-hidden="true">✨</span>
+        <div>
+          <h1 className="text-3xl font-bold">Buat Soal Baru</h1>
+          <p className="mt-1 text-muted-foreground">
+            Soal dibuat AI sesuai batas buku, lalu diperiksa dua kali sebelum disimpan.
+          </p>
+        </div>
       </div>
 
-      <div className="bg-card border rounded-3xl p-6 shadow-sm space-y-6">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div className="space-y-6 rounded-3xl bg-card p-6 shadow-sm">
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
           <div className="space-y-2">
-            <label className="text-sm font-bold text-foreground">Mata Pelajaran</label>
-            <select value={subject} onChange={(e) => {
-              setSubject(e.target.value);
-              const first = skills.find(s => s.subject === e.target.value);
-              if (first) setSkillCode(first.skill_id);
-            }} className="w-full p-3 border rounded-2xl bg-card">
-              {uniqueSubjects.map((s) => <option key={s} value={s}>{s}</option>)}
+            <label className="text-sm font-bold">Mata Pelajaran</label>
+            <select
+              value={subject}
+              onChange={(e) => {
+                setSubject(e.target.value);
+                setScopeId("");
+                const first = skills.find((s) => s.subject === e.target.value);
+                if (first) setSkillCode(first.skill_id);
+              }}
+              className="w-full rounded-2xl border bg-card p-3"
+            >
+              {uniqueSubjects.map((s) => (
+                <option key={s} value={s}>{s}</option>
+              ))}
             </select>
           </div>
 
           <div className="space-y-2">
-            <label className="text-sm font-bold text-foreground">Indikator Soal (Opsional)</label>
-            <select value={skillCode} onChange={(e) => setSkillCode(e.target.value)} className="w-full p-3 border rounded-2xl bg-card">
+            <label className="text-sm font-bold">Indikator Soal (Opsional)</label>
+            <select value={skillCode} onChange={(e) => setSkillCode(e.target.value)} className="w-full rounded-2xl border bg-card p-3">
               <option value="">-- Materi Baru (Tanpa Indikator) --</option>
-              {filteredSkills.map((s) => <option key={s.skill_id} value={s.skill_id}>{s.skill_id} - {s.name}</option>)}
+              {filteredSkills.map((s) => (
+                <option key={s.skill_id} value={s.skill_id}>{s.skill_id} - {s.name}</option>
+              ))}
             </select>
           </div>
 
+          {scopes.length > 0 && (
+            <div className="space-y-2 md:col-span-2">
+              <label className="text-sm font-bold">Cakupan Buku (disarankan)</label>
+              <select value={scopeId} onChange={(e) => setScopeId(e.target.value)} className="w-full rounded-2xl border bg-card p-3">
+                <option value="">-- Tulis materi sendiri di bawah --</option>
+                {scopes.map((s) => (
+                  <option key={s.id} value={s.id}>{s.label}</option>
+                ))}
+              </select>
+            </div>
+          )}
+
           <div className="space-y-2">
-            <label className="text-sm font-bold text-foreground">Tingkat Kesulitan</label>
-            <select value={difficulty} onChange={(e) => setDifficulty(e.target.value)} className="w-full p-3 border rounded-2xl bg-card">
+            <label className="text-sm font-bold">Tingkat Kesulitan</label>
+            <select value={difficulty} onChange={(e) => setDifficulty(e.target.value)} className="w-full rounded-2xl border bg-card p-3">
+              <option value="Campuran">Campuran (40% mudah, 40% sedang, 20% menantang)</option>
               <option value="Mudah">Mudah</option>
               <option value="Sedang">Sedang</option>
-              <option value="HOTS">HOTS</option>
+              <option value="HOTS">Menantang (HOTS)</option>
             </select>
           </div>
 
           <div className="space-y-2">
-            <label className="text-sm font-bold text-foreground">Jumlah Soal</label>
-            <input type="number" value={count} onChange={(e) => setCount(parseInt(e.target.value))} className="w-full p-3 border rounded-2xl" min="1" max="20" />
-            <p className="text-xs text-muted-foreground">Maksimal 20 soal per generate.</p>
+            <label className="text-sm font-bold">Jumlah Soal</label>
+            <input
+              type="number"
+              value={count}
+              onChange={(e) => setCount(Math.min(20, Math.max(1, parseInt(e.target.value) || 1)))}
+              className="w-full rounded-2xl border p-3"
+              min="1"
+              max="20"
+            />
+            <p className="text-xs text-muted-foreground">Maksimal 20 soal. Soal yang tidak lolos pemeriksaan tidak disimpan.</p>
           </div>
         </div>
 
         <div className="space-y-2">
-          <label className="text-sm font-bold text-foreground">Materi Teks</label>
-          <textarea 
-            value={materialText} 
-            onChange={(e) => setMaterialText(e.target.value)} 
-            rows={8} 
-            className="w-full p-3 border rounded-2xl focus:ring-2 focus:ring-primary font-mono text-sm"
-            placeholder="Tempel materi pelajaran di sini..."
-          ></textarea>
+          <label className="text-sm font-bold">{scopes.length > 0 ? "Catatan Tambahan (opsional)" : "Materi Teks"}</label>
+          <textarea
+            value={materialText}
+            onChange={(e) => setMaterialText(e.target.value)}
+            rows={6}
+            className="w-full rounded-2xl border p-3 text-sm focus:ring-2 focus:ring-primary"
+            placeholder={scopes.length > 0 ? "Contoh: fokus pada soal cerita tentang jajanan" : "Tempel materi pelajaran di sini..."}
+          />
         </div>
 
-        <button onClick={generateWithAI} disabled={isGenerating} className="w-full bg-primary text-primary-foreground text-white py-3 rounded-2xl font-bold hover:opacity-90 disabled:opacity-50 flex justify-center items-center gap-2">
-          {isGenerating ? <><Loader2 className="animate-spin" /> Memproses AI...</> : "✨ Generate Soal dengan AI"}
+        <button
+          onClick={generateWithAI}
+          disabled={isGenerating}
+          className="flex w-full items-center justify-center gap-2 rounded-full bg-primary py-4 text-xl font-bold text-primary-foreground hover:opacity-90 disabled:opacity-50"
+        >
+          {isGenerating ? (<><Loader2 className="animate-spin" /> Memproses AI...</>) : "✨ Buat Soal"}
         </button>
       </div>
 
       {logs.length > 0 && (
-        <div className="bg-gray-900 text-green-400 p-6 rounded-3xl font-mono text-sm space-y-2 shadow-lg">
-          <h3 className="text-white font-bold mb-4 border-b border-gray-700 pb-2">Terminal Log</h3>
-          {logs.map((log, i) => <p key={i}>&gt; {log}</p>)}
+        <div className="space-y-2 rounded-3xl bg-gray-900 p-6 font-mono text-sm text-green-400 shadow-lg">
+          <h3 className="mb-4 border-b border-gray-700 pb-2 font-bold text-white">Catatan Proses</h3>
+          {logs.map((l, i) => (
+            <p key={i}>&gt; {l}</p>
+          ))}
         </div>
       )}
     </div>

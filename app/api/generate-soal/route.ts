@@ -4,7 +4,7 @@ const MODEL = "gemini-3.5-flash-lite";
 
 export async function POST(req: Request) {
   try {
-    const { prompt, system } = await req.json();
+    const { prompt, system, temperature } = await req.json();
     const apiKey = process.env.GEMINI_API_KEY;
 
     if (!apiKey) {
@@ -17,7 +17,10 @@ export async function POST(req: Request) {
     const body: Record<string, unknown> = {
       contents: [{ role: "user", parts: [{ text: prompt }] }],
       // JSON murni dan suhu sedang: rapi, tapi soalnya tetap bervariasi.
-      generationConfig: { temperature: 0.9, responseMimeType: "application/json" },
+      generationConfig: {
+        temperature: typeof temperature === "number" ? Math.min(Math.max(temperature, 0), 1.5) : 0.9,
+        responseMimeType: "application/json",
+      },
     };
     if (typeof system === "string" && system.trim()) {
       body.systemInstruction = { parts: [{ text: system }] };

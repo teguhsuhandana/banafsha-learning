@@ -33,7 +33,12 @@ limit 20;
 -- LANGKAH 2: CADANGAN (wajib sebelum menghapus) -----------------
 create table if not exists questions_backup_20261210 as select * from questions;
 
--- LANGKAH 3: HAPUS SOAL KEMBAR (sisakan satu per kalimat) -------
+-- LANGKAH 3A: HAPUS SOAL YANG MEMAKAI GAMBAR/DIAGRAM/SUARA YANG TIDAK ADA
+-- (contoh: "Perhatikan gambar. Bagian biru menunjukkan pecahan..." dan "[DIAGRAM] Lengkapi bagian yang rumpang")
+delete from questions
+where prompt ~* '(\[diagram\]|gambar|perhatikan|diagram|tabel|foto|dengarkan)';
+
+-- LANGKAH 3B: HAPUS SOAL KEMBAR (sisakan satu per kalimat) -------
 delete from questions
 where id in (
   select id from (
@@ -47,11 +52,12 @@ where id in (
   where urutan > 1
 );
 
--- LANGKAH 4: HAPUS SOAL RUSAK (kunci jawaban tidak ada di pilihan) ---
+-- LANGKAH 4: HAPUS SOAL PILIHAN GANDA RUSAK (kunci tidak ada di pilihan) ---
+-- Soal isian angka (NUM) dan urutan (ORDER) memang tanpa pilihan, jadi TIDAK dihapus.
 delete from questions
 where id in (
-  select id from (select id, answer, options_json::text::jsonb as o from questions) q
-  where jsonb_typeof(o) <> 'array' or not (o @> to_jsonb(answer))
+  select id from (select id, q_type, answer, options_json::text::jsonb as o from questions) q
+  where q_type = 'MCQ' and (jsonb_typeof(o) <> 'array' or not (o @> to_jsonb(answer)))
 );
 
 -- KALAU SALAH HAPUS, kembalikan dari cadangan:

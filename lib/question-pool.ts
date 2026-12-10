@@ -32,11 +32,17 @@ export function parseOptions(raw: unknown): string[] {
   return value.map((item) => String(item ?? "").trim());
 }
 
+/** Soal yang merujuk gambar, diagram, tabel, atau suara tidak bisa dijawab di aplikasi ini. */
+export function needsVisualOrAudio(prompt: string): boolean {
+  return /\[diagram\]|gambar|perhatikan|diagram|tabel|foto|dengarkan|listen to|look at the (picture|image)/i.test(prompt);
+}
+
 /** Soal layak dipakai: kalimat singkat, 3-4 pilihan berbeda, kunci jawaban ada di pilihan. */
 export function isGoodQuestion(q: PoolQuestion): boolean {
   const prompt = (q.prompt ?? "").trim();
   if (prompt.length < 8 || prompt.length > 260) return false;
   if (/```|\*\*|^berikut|^tentu|json/i.test(prompt)) return false;
+  if (needsVisualOrAudio(prompt)) return false;
 
   const options = parseOptions(q.options_json);
   if (options.length < 3 || options.length > 4) return false;
