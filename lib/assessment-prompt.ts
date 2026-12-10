@@ -26,8 +26,33 @@ export const SCOPES: Scope[] = [
     text: "desk, whiteboard, pencil, eraser; What is this? This is a ...; Where is the pencil? It is in the pencil case." },
   { id: "ENG-K2-4", subject: "English", label: "Colors & Numbers (warna dasar)",
     text: "red, blue, yellow, green; numbers 1-10; What color is this? It is red. (warna selain red adalah tambahan di luar buku)" },
+  { id: "MAT-X1", subject: "Matematika", label: "Perkalian 1, 2, dan 3 (tambahan di luar buku)", maxNumber: 30,
+    text: "Perkalian dengan 1, 2, dan 3 (faktor lainnya 1 sampai 10, hasil paling besar 30); penjumlahan berulang; soal cerita kelompok benda yang sama banyak (misalnya tiap kantong berisi sama banyak). Jangan memakai pembagian." },
+  { id: "IND-1", subject: "Bahasa Indonesia", label: "Bab 1: Mengenal Perasaan",
+    text: "Tema mengenal perasaan (senang, sedih, marah, kesal, takut) dan cara mengelolanya. Soal berupa bacaan pendek 2-4 kalimat yang ditulis di dalam soal, kosakata perasaan, dan kalimat sederhana." },
+  { id: "IND-2", subject: "Bahasa Indonesia", label: "Bab 2: Menjaga Kesehatan",
+    text: "Tema menjaga kesehatan (makanan sehat, kebersihan, istirahat, olahraga). Bacaan pendek 2-4 kalimat di dalam soal, kosakata, dan kalimat sederhana." },
+  { id: "IND-3", subject: "Bahasa Indonesia", label: "Bab 3: Berhati-hati di Mana Saja",
+    text: "Tema berhati-hati di rumah, sekolah, dan jalan (keselamatan dan aturan). Bacaan pendek 2-4 kalimat di dalam soal, kosakata, dan urutan kejadian." },
+  { id: "IND-4", subject: "Bahasa Indonesia", label: "Bab 4: Keluargaku Unik",
+    text: "Tema keluarga (anggota keluarga, kegiatan bersama, berbagi dan mengalah). Bacaan pendek 2-4 kalimat di dalam soal, kosakata, dan kalimat sederhana." },
+  { id: "IND-5", subject: "Bahasa Indonesia", label: "Bab 5: Berteman dalam Keragaman",
+    text: "Tema berteman dengan teman yang berbeda (saling menghargai, tolong-menolong). Bacaan pendek 2-4 kalimat di dalam soal dan kosakata." },
+  { id: "IND-6", subject: "Bahasa Indonesia", label: "Bab 6: Bijak Memakai Uang",
+    text: "Tema menabung dan memakai uang dengan bijak (kebutuhan dan keinginan). Bacaan pendek 2-4 kalimat di dalam soal dan kosakata." },
+  { id: "IND-7", subject: "Bahasa Indonesia", label: "Bab 7: Sayang Lingkungan",
+    text: "Tema merawat lingkungan (membuang sampah, menyiram tanaman, hemat air). Bacaan pendek 2-4 kalimat di dalam soal dan kosakata." },
+  { id: "IND-8", subject: "Bahasa Indonesia", label: "Bab 8: Hobi yang Jadi Prestasi",
+    text: "Tema hobi dan cita-cita (berlatih, tidak mudah menyerah, bangga pada prestasi). Bacaan pendek 2-4 kalimat di dalam soal dan kosakata." },
+  { id: "PPK-1", subject: "Pendidikan Pancasila", label: "Bab 1: Aku Patuh Aturan",
+    text: "Aturan di rumah, sekolah, dan lingkungan; manfaat mematuhi aturan; akibat melanggar aturan; contoh perilaku anak sehari-hari." },
+  { id: "PPK-2", subject: "Pendidikan Pancasila", label: "Bab 2: Aku Berperilaku Pancasila",
+    text: "Sila-sila Pancasila (sila pertama sampai kelima) dan contoh perilaku anak yang sesuai dengan tiap sila. Hanya soal yang bisa dijawab dengan kata-kata, tanpa gambar lambang." },
+  { id: "PPK-3", subject: "Pendidikan Pancasila", label: "Bab 3: Aku dan Teman",
+    text: "Bermain dan bekerja sama dengan teman, saling menghargai, tolong-menolong, dan menyelesaikan perselisihan dengan baik." },
+  { id: "PPK-4", subject: "Pendidikan Pancasila", label: "Bab 4: Aku Peduli Lingkungan",
+    text: "Menjaga kebersihan dan kelestarian lingkungan di rumah, sekolah, dan sekitar; contoh perilaku peduli lingkungan." },
 ];
-
 export function scopesFor(subject: string): Scope[] {
   return SCOPES.filter((s) => s.subject === subject);
 }
@@ -45,6 +70,8 @@ MATEMATIKA: angka di dalam soal, setiap langkah hitung, dan hasilnya tidak boleh
 BAHASA INGGRIS (level pemula, siswa kelas 2): hanya kosakata dan ungkapan di batas materi; kalimat soal sangat singkat (maksimal 8 kata); tanpa tata bahasa lain (simple past, present continuous, there is/are). Penjelasan boleh berbahasa Indonesia.
 Jika ragu pada fakta, status NEEDS_REVIEW.
 STATUS: READY hanya jika semua pemeriksaan lulus; NEEDS_REVIEW jika ragu atau kunci tidak bisa dibuktikan; REJECTED jika jawaban salah, ambigu, atau di luar batas materi.
+BAHASA INDONESIA (kelas 2): kalimat sederhana; jika soal tentang bacaan, tulis bacaan pendek (2-4 kalimat) di dalam soal itu sendiri dan jangan merujuk gambar atau halaman buku.
+PENDIDIKAN PANCASILA (kelas 2): contoh perilaku sehari-hari anak, tanpa unsur politik; satu pilihan harus jelas paling tepat.
 Keluarkan HANYA JSON array yang valid. Tanpa Markdown dan tanpa komentar.`;
 
 export const SYSTEM_GENERIC = `Kamu adalah guru SD kelas 2 yang berpengalaman (Kurikulum Merdeka). Muridmu berumur 7-8 tahun.
@@ -98,6 +125,8 @@ export function checkMath(prompt: string, answer: string, maxNumber?: number): "
   const numbers = (prompt.match(/\d+/g) || []).map(Number);
   const ans = Number(answer.replace(/[^\d-]/g, ""));
   if (maxNumber && (numbers.some((n) => n > maxNumber) || (Number.isFinite(ans) && ans > maxNumber))) return "melebihi";
+  const times = prompt.match(/(\d+)\s*[×x*]\s*(\d+)\s*=/);
+  if (times && /^-?\d+$/.test(answer.trim()) && Number(times[1]) * Number(times[2]) !== Number(answer.trim())) return "salah";
   const m = prompt.match(/(\d+)\s*([+\-−])\s*(\d+)\s*=/);
   if (m && /^-?\d+$/.test(answer.trim())) {
     const a = Number(m[1]);

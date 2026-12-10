@@ -52,5 +52,10 @@ create policy "tambah hasil" on question_results for insert to anon, authenticat
 -- Tabel yang tidak dipakai aplikasi dikunci penuh:
 alter table study_sessions enable row level security;
 
+-- 4. Indikator baru untuk soal perkalian 1, 2, 3
+insert into skills (skill_id, subject, domain, name)
+select 'MTH-13', 'Matematika', 'Perkalian', 'Perkalian 1, 2, dan 3'
+where not exists (select 1 from skills where skill_id = 'MTH-13');
+
 -- JIKA ADA YANG RUSAK setelah ini, matikan pengamanan satu tabel dengan:
 -- alter table questions disable row level security;

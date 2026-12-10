@@ -21,6 +21,9 @@ export const AUTO_KINDS: AutoKind[] = [
   { id: "add20", subject: "Matematika", label: "Tambah sampai 20 (sesuai buku)" },
   { id: "sub20", subject: "Matematika", label: "Kurang sampai 20 (sesuai buku)" },
   { id: "story20", subject: "Matematika", label: "Soal cerita tambah/kurang sampai 20" },
+  { id: "mul", subject: "Matematika", label: "Perkalian 1, 2, 3 (tambahan di luar buku)" },
+  { id: "mulrepeat", subject: "Matematika", label: "Penjumlahan berulang (menuju perkalian)" },
+  { id: "mulstory", subject: "Matematika", label: "Soal cerita perkalian 1, 2, 3" },
   { id: "count", subject: "Matematika", label: "Menghitung benda pada gambar" },
   { id: "fraction", subject: "Matematika", label: "Pecahan 1/2 dan 1/4 (gambar)" },
   { id: "clock", subject: "Matematika", label: "Membaca jam tepat (gambar)" },
@@ -87,8 +90,52 @@ function misspell(word: string): string[] {
   return [...out];
 }
 
+const WADAH = ["kantong", "kotak", "piring", "keranjang"];
+
+function rep(n: number, times: number): string {
+  return Array.from({ length: times }, () => String(n)).join(" + ");
+}
+
 function make(kind: string): AutoQuestion | null {
   switch (kind) {
+    case "mul": {
+      const t = pick([1, 2, 3]);
+      const b = int(1, 10);
+      const [x, y] = pick([[t, b], [b, t]]);
+      const r = t * b;
+      return {
+        subject: "Matematika", skill_id: "MTH-13", difficulty: t === 1 || b <= 5 ? "Mudah" : "Sedang",
+        prompt: "Hitung: " + x + " × " + y + " = ...",
+        options: near(r, 0, 30, 3).map(String), answer: String(r),
+        explain: x + " × " + y + " = " + r + ". Perkalian adalah penjumlahan berulang.",
+      };
+    }
+    case "mulrepeat": {
+      const t = int(2, 3);
+      const b = int(3, 6);
+      const right = rep(t, b);
+      return {
+        subject: "Matematika", skill_id: "MTH-13", difficulty: "Sedang",
+        prompt: "Ada " + b + " piring. Tiap piring berisi " + t + " kue. Penjumlahan berulang yang cocok adalah...",
+        options: shuffle([right, rep(t, b - 1), rep(t, b + 1)]), answer: right,
+        explain: "Ada " + b + " piring dan tiap piring berisi " + t + ", jadi " + t + " ditambahkan " + b + " kali: " + right + " = " + t * b + ".",
+      };
+    }
+    case "mulstory": {
+      const n = pick(NAMES);
+      const item = pick(ITEMS);
+      const wadah = pick(WADAH);
+      const small = int(2, 3);
+      const big = int(2, 10);
+      const [groups, each] = Math.random() < 0.5 ? [small, big] : [big, small];
+      const r = groups * each;
+      return {
+        subject: "Matematika", skill_id: "MTH-13", difficulty: r <= 12 ? "Mudah" : "Sedang",
+        prompt: n + " punya " + groups + " " + wadah + ". Setiap " + wadah + " berisi " + each + " " + item + ". Ada berapa " + item + " semuanya?",
+        options: near(r, 0, 30, 3).map(String), answer: String(r),
+        explain: groups + " × " + each + " = " + r + ". Atau " + each + " ditambah berulang " + groups + " kali.",
+      };
+    }
     case "add20": {
       const a = int(1, 19);
       const b = int(1, 20 - a);
