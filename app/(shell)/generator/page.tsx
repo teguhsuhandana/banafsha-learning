@@ -3,6 +3,20 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 import { Sparkles, Loader2 } from "lucide-react";
+import { isGoodQuestion, normalizeText } from "@/lib/question-pool";
+
+const SYSTEM_PROMPT = `Kamu adalah guru SD kelas 2 yang berpengalaman dengan Kurikulum Merdeka di Indonesia.
+Muridmu berumur 7-8 tahun. Buat soal yang mudah dipahami, menyenangkan, dan benar secara isi.
+ATURAN WAJIB:
+1. Kalimat soal pendek (maksimal 20 kata), kata sehari-hari, tanpa istilah sulit.
+2. Pakai konteks anak Indonesia: nama (Budi, Sari, Dimas, Ani, Rafi), jajanan, hewan, sekolah, keluarga, mainan.
+3. Setiap soal punya TEPAT 4 pilihan yang berbeda. Hanya 1 yang benar. Pilihan salah harus masuk akal, bukan asal-asalan.
+4. Kunci jawaban ditulis PERSIS sama dengan salah satu pilihan.
+5. Penjelasan 1-2 kalimat sederhana, boleh memberi semangat.
+6. Setiap soal harus berbeda: ganti angka, benda, nama, dan bentuk pertanyaan. Dilarang mengulang atau memparafrase soal yang tercantum di "SOAL YANG SUDAH ADA".
+7. Matematika: bilangan sampai 999, jumlah dan kurang, kali dan bagi sederhana, bangun datar, panjang, waktu, uang.
+   English: kosakata dasar level A1 (warna, angka, keluarga, benda kelas, hewan, makanan). Kalimat sangat singkat; penjelasan boleh berbahasa Indonesia.
+8. Jangan membuat soal yang butuh gambar, tabel, atau suara.`;
 
 export default function GeneratorPage() {
   const [skills, setSkills] = useState<any[]>([]);
@@ -36,53 +50,94 @@ export default function GeneratorPage() {
     }
 
     setIsGenerating(true);
-    setLogs(["⏳ Menghubungi Server AI..."]);
-
-    const prompt = `Anda adalah guru SD kelas 2. Buatkan ${count} soal pilihan ganda (MCQ) tentang "${subject}" 
-    berdasarkan materi berikut: "${materialText}".
-    Tingkat kesulitan: ${difficulty}.
-    
-    Keluarkan HANYA format JSON array seperti ini (tanpa teks lain):
-    [{"q_type":"MCQ","difficulty":"${difficulty}","prompt":"...","options":["A","B","C","D"],"answer":"...","explain":"..."}]`;
+    setLogs(["⏳ Memeriksa soal yang sudah ada..."]);
 
     try {
-      // Memanggil API Route internal kita, bukan langsung ke Google
+      // 1. Ambil kalimat soal lama untuk mencegah pengulangan.
+      const known = new Set<string>();
+      for (let from = 0; from < 10000; from += 1000) {
+        const { data } = await supabase.from("questions").select("prompt").eq("subject", subject).range(from, from + 999);
+        if (!data) break;
+        data.forEach((row: any) => known.add(normalizeText(row.prompt || "")));
+        if (data.length < 1000) break;
+      }
+
+      let recentQuery = supabase.from("questions").select("prompt").eq("subject", subject);
+      if (skillCode) recentQuery = recentQuery.eq("skill_id", skillCode);
+      const { data: recent } = await recentQuery.order("id", { ascending: false }).limit(25);
+      const avoidList = (recent || []).map((r: any) => "- " + r.prompt).join("\n") || "- (belum ada)";
+
+      const levelGuide: Record<string, string> = {
+        Mudah: "Satu langkah berpikir, langsung dari materi.",
+        Sedang: "Dua langkah berpikir atau soal cerita pendek.",
+        HOTS: "Penalaran sederhana (membandingkan, mencari kesalahan, atau menebak pola) tetap sesuai kelas 2.",
+      };
+
+      const wanted = count + 5; // minta lebih banyak, karena sebagian bisa ditolak pemeriksa
+      const prompt = "Buat " + wanted + " soal pilihan ganda untuk mata pelajaran \"" + subject + "\".\n" +
+        "Tingkat kesulitan: " + difficulty + " (" + (levelGuide[difficulty] || "") + ")\n" +
+        "Materi:\n\"\"\"\n" + materialText + "\n\"\"\"\n\n" +
+        "SOAL YANG SUDAH ADA (jangan diulang atau diparafrase):\n" + avoidList + "\n\n" +
+        "Keluarkan HANYA JSON array: " +
+        "[{\"q_type\":\"MCQ\",\"difficulty\":\"" + difficulty + "\",\"prompt\":\"...\",\"options\":[\"...\",\"...\",\"...\",\"...\"],\"answer\":\"(sama persis dengan salah satu options)\",\"explain\":\"...\"}]";
+
+      setLogs((prev) => [...prev, "⏳ Menghubungi Server AI..."]);
       const response = await fetch("/api/generate-soal", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt })
+        body: JSON.stringify({ prompt, system: SYSTEM_PROMPT }),
       });
 
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Gagal menghubungi server AI");
 
-      const aiText = data.text;
-      const jsonMatch = aiText.match(/\[[\s\S]*\]/);
+      const jsonMatch = String(data.text).match(/\[[\s\S]*\]/);
       if (!jsonMatch) throw new Error("Format dari AI tidak valid.");
-      
-      const generatedQuestions = JSON.parse(jsonMatch[0]);
-      setLogs(prev => [...prev, `✅ AI berhasil membuat ${generatedQuestions.length} soal.`]);
-      setLogs(prev => [...prev, `⏳ Menyimpan ke database...`]);
+      const generated: any[] = JSON.parse(jsonMatch[0]);
+      setLogs((prev) => [...prev, "✅ AI membuat " + generated.length + " soal. ⏳ Memeriksa kualitas..."]);
 
-      const payload = generatedQuestions.map((q: any, i: number) => ({
-        id: `AI-${Date.now()}-${i}`,
+      // 2. Periksa: soal harus layak untuk anak dan tidak kembar dengan soal lama.
+      const accepted: any[] = [];
+      let rejectedBad = 0;
+      let rejectedDup = 0;
+      for (const q of generated) {
+        const key = normalizeText(String(q.prompt || ""));
+        if (!isGoodQuestion({ id: "x", prompt: q.prompt, options_json: q.options, answer: q.answer })) {
+          rejectedBad++;
+          continue;
+        }
+        if (known.has(key)) {
+          rejectedDup++;
+          continue;
+        }
+        known.add(key);
+        accepted.push(q);
+        if (accepted.length >= count) break;
+      }
+
+      if (accepted.length === 0) throw new Error("Semua soal ditolak pemeriksa. Coba materi yang lebih jelas.");
+      setLogs((prev) => [...prev, "🔍 Lolos: " + accepted.length + " | Ditolak rusak: " + rejectedBad + " | Ditolak kembar: " + rejectedDup, "⏳ Menyimpan ke database..."]);
+
+      const stamp = Date.now();
+      const payload = accepted.map((q: any, i: number) => ({
+        id: "AI-" + stamp + "-" + i + "-" + Math.random().toString(36).slice(2, 6),
         skill_id: skillCode || "GEN-AI",
         subject: subject,
         q_type: "MCQ",
         difficulty: q.difficulty || difficulty,
-        prompt: q.prompt,
-        options_json: q.options,
-        answer: q.answer,
-        explain: q.explain
+        prompt: String(q.prompt).trim(),
+        options_json: q.options.map((o: unknown) => String(o).trim()),
+        answer: String(q.answer).trim(),
+        explain: q.explain,
       }));
 
       const { error } = await supabase.from("questions").insert(payload);
       if (error) throw error;
 
-      setLogs(prev => [...prev, `🎉 SUKSES! ${payload.length} soal baru telah ditambahkan.`]);
+      setLogs((prev) => [...prev, "🎉 SUKSES! " + payload.length + " soal baru telah ditambahkan."]);
       setMaterialText("");
     } catch (error: any) {
-      setLogs(prev => [...prev, `❌ Error: ${error.message}`]);
+      setLogs((prev) => [...prev, "❌ Error: " + error.message]);
     } finally {
       setIsGenerating(false);
     }

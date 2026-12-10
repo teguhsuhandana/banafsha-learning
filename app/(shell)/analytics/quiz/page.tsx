@@ -4,6 +4,7 @@ import { useEffect, useState, Suspense, useRef } from "react";
 import { supabase } from "@/lib/supabase";
 import { useSearchParams, useRouter } from "next/navigation";
 import { Heart, Timer, XCircle, CheckCircle2 } from "lucide-react";
+import { dedupeByPrompt, isGoodQuestion, parseOptions, pickFresh, shuffle } from "@/lib/question-pool";
 
 function QuizContent() {
   const router = useRouter();
@@ -29,18 +30,47 @@ function QuizContent() {
 
   useEffect(() => {
     async function fetchQuestions() {
-      let query = supabase
-        .from("questions")
-        .select("*")
-        .eq("subject", subjectFilter) // Perbaikan: eq bukan ilike
-        .is("audio", null); 
-        
-      const { data, error } = await query.limit(100);
-      
-      if (!error && data) {
-        const shuffled = [...data].sort(() => Math.random() - 0.5);
-        setQuestions(shuffled.slice(0, limitCount));
+      // Ambil SEMUA soal mapel ini (per 1000 baris), bukan hanya 100 soal pertama.
+      const all: any[] = [];
+      for (let from = 0; from < 20000; from += 1000) {
+        const { data, error } = await supabase
+          .from("questions")
+          .select("*")
+          .eq("subject", subjectFilter)
+          .is("audio", null)
+          .range(from, from + 999);
+        if (error || !data) break;
+        all.push(...data);
+        if (data.length < 1000) break;
       }
+
+      // Buang soal rusak dan soal kembar; kalau semuanya rusak, pakai apa adanya.
+      let pool = dedupeByPrompt(all.filter(isGoodQuestion));
+      if (pool.length === 0) pool = dedupeByPrompt(all);
+
+      // Ingat soal yang sudah pernah muncul di perangkat ini.
+      const storeKey = "banafsha-seen:" + studentName + ":" + subjectFilter;
+      let seen: string[] = [];
+      try {
+        seen = JSON.parse(localStorage.getItem(storeKey) || "[]");
+      } catch {
+        seen = [];
+      }
+
+      const result = pickFresh(pool, limitCount, seen);
+      try {
+        localStorage.setItem(storeKey, JSON.stringify(result.seen));
+      } catch {
+        // abaikan jika penyimpanan browser tidak tersedia
+      }
+
+      // Urutan pilihan jawaban juga diacak.
+      setQuestions(
+        result.picked.map((q) => {
+          const opts = parseOptions(q.options_json);
+          return opts.length > 0 ? { ...q, options_json: shuffle(opts) } : q;
+        }),
+      );
       setLoading(false);
     }
     fetchQuestions();
