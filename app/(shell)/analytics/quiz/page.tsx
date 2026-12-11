@@ -5,7 +5,8 @@ import { supabase } from "@/lib/supabase";
 import { useSearchParams, useRouter } from "next/navigation";
 import { Heart, Timer, XCircle, CheckCircle2 } from "lucide-react";
 import { AudioButton, QuestionVisual, SpeakPractice } from "@/components/kid/question-media";
-import { dedupeByPrompt, isBeyondBook, isGoodQuestion, parseOptions, pickFresh, shuffle } from "@/lib/question-pool";
+import { dedupeByPrompt, isBeyondBook, isGoodQuestion, parseOptions, pickAdaptive, pickFresh, shuffle } from "@/lib/question-pool";
+import { accuracyOf, computeMastery, dueQuestionIds, skillWeights, type ResultRow } from "@/lib/mastery";
 
 function QuizContent() {
   const router = useRouter();
@@ -15,6 +16,7 @@ function QuizContent() {
   const limitCount = parseInt(searchParams.get("count") || "10");
   const studentName = searchParams.get("student") || "Siswa";
   const level = searchParams.get("level") || "buku";
+  const mode = searchParams.get("mode") || "pintar";
 
   const [questions, setQuestions] = useState<any[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -64,7 +66,23 @@ function QuizContent() {
         seen = [];
       }
 
-      const result = pickFresh(pool, limitCount, seen);
+      let result = pickFresh(pool, limitCount, seen);
+      if (mode === "pintar") {
+        // Latihan pintar: ulang soal yang pernah salah, dan perbanyak materi yang masih lemah.
+        const res = await supabase
+          .from("question_results")
+          .select("student_name, subject, skill_id, question_id, is_correct, created_at")
+          .eq("student_name", studentName)
+          .eq("subject", subjectFilter)
+          .order("created_at", { ascending: false })
+          .limit(2000);
+        const rows = (res.error ? [] : res.data || []) as ResultRow[];
+        result = pickAdaptive(pool, limitCount, seen, {
+          skillWeights: skillWeights(computeMastery(rows)),
+          dueIds: dueQuestionIds(rows),
+          subjectAccuracy: accuracyOf(rows),
+        });
+      }
       try {
         localStorage.setItem(storeKey, JSON.stringify(result.seen));
       } catch {
@@ -81,7 +99,7 @@ function QuizContent() {
       setLoading(false);
     }
     fetchQuestions();
-  }, [subjectFilter, limitCount, level]);
+  }, [subjectFilter, limitCount, level, mode]);
 
   useEffect(() => {
     if (selectedAnswer === null && !isFinished && !isGameOver && questions.length > 0) {

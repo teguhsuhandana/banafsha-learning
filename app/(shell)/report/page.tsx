@@ -2,125 +2,208 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { FileText, Award, AlertTriangle, CheckCircle2 } from "lucide-react";
+import { ScoreBars, ScoreLegend, TrendLine } from "@/components/kid/charts";
+import { HowToRead, MasteryMap, MasterySummary, SUBJECT_EMOJI } from "@/components/kid/mastery-panels";
+import { LEVEL_INFO, computeMastery, dayKey, percentOf, type ResultRow } from "@/lib/mastery";
+
+type Attempt = { student_name: string; subject: string | null; total_questions: number; correct_count: number; score_pct: number; created_at: string };
 
 export default function ReportPage() {
-  const [stats, setStats] = useState<any>({ totalSessions: 0, totalQuestions: 0, avgScore: 0 });
-  const [bestSubject, setBestSubject] = useState<any>(null);
-  const [worstSubject, setWorstSubject] = useState<any>(null);
+  const [attempts, setAttempts] = useState<Attempt[]>([]);
+  const [results, setResults] = useState<ResultRow[]>([]);
+  const [skillNames, setSkillNames] = useState<Record<string, string>>({});
+  const [student, setStudent] = useState("");
+  const [noTable, setNoTable] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    async function generateReport() {
-      const { data: attempts } = await supabase.from("quiz_attempts").select("*");
-      
-      if (attempts && attempts.length > 0) {
-        let totalQ = 0;
-        let totalScore = 0;
-        const subjectStats: Record<string, { totalScore: number; count: number }> = {};
-
-        attempts.forEach(a => {
-          totalQ += a.total_questions;
-          totalScore += a.score_pct;
-
-          if (a.subject !== "ALL" && a.subject) {
-            if (!subjectStats[a.subject]) subjectStats[a.subject] = { totalScore: 0, count: 0 };
-            subjectStats[a.subject].totalScore += a.score_pct;
-            subjectStats[a.subject].count += 1;
-          }
-        });
-
-        setStats({
-          totalSessions: attempts.length,
-          totalQuestions: totalQ,
-          avgScore: Math.round(totalScore / attempts.length)
-        });
-
-        // Cari Mapel Terbaik & Terburuk
-        const subjectArray = Object.keys(subjectStats).map(subject => ({
-          subject,
-          avg: Math.round(subjectStats[subject].totalScore / subjectStats[subject].count)
-        }));
-
-        if (subjectArray.length > 0) {
-          subjectArray.sort((a, b) => b.avg - a.avg);
-          setBestSubject(subjectArray[0]);
-          setWorstSubject(subjectArray[subjectArray.length - 1]);
-        }
-      }
+    async function load() {
+      const { data: a } = await supabase.from("quiz_attempts").select("*").order("created_at", { ascending: false }).limit(3000);
+      setAttempts((a || []) as Attempt[]);
+      const { data: sk } = await supabase.from("skills").select("skill_id, name");
+      setSkillNames(Object.fromEntries((sk || []).map((k: any) => [k.skill_id, k.name])));
+      const res = await supabase
+        .from("question_results")
+        .select("student_name, subject, skill_id, question_id, is_correct, created_at")
+        .order("created_at", { ascending: false })
+        .limit(5000);
+      if (res.error) setNoTable(true);
+      else setResults((res.data || []) as ResultRow[]);
       setLoading(false);
     }
-    generateReport();
+    load();
   }, []);
 
-  if (loading) return <div className="p-8 text-center mt-10">Menyusun laporan...</div>;
+  if (loading) return <div className="mt-10 p-8 text-center">Menyusun laporan...</div>;
+
+  const students = [...new Set([...attempts.map((x) => x.student_name), ...results.map((x) => x.student_name)])].filter(Boolean);
+  const name = student || students[0] || "";
+  const myAttempts = attempts.filter((x) => !name || x.student_name === name);
+  const myResults = results.filter((x) => !name || x.student_name === name);
+
+  const totalQ = myAttempts.reduce((n, x) => n + x.total_questions, 0);
+  const totalOk = myAttempts.reduce((n, x) => n + x.correct_count, 0);
+  const masteries = computeMastery(myResults);
+  const weak = masteries.filter((m) => m.level === "perlu").sort((a, b) => a.recentAccuracy - b.recentAccuracy);
+  const strong = masteries.filter((m) => m.level === "dikuasai");
+  const due = masteries.filter((m) => m.dueNow && m.level !== "baru");
+  const nm = (id: string) => skillNames[id] ?? id;
+
+  // Persen per mapel dihitung dari jumlah soal, bukan rata-rata nilai tiap latihan.
+  const bySubject = new Map<string, { c: number; t: number; n: number }>();
+  myAttempts.forEach((x) => {
+    if (!x.subject || x.subject === "ALL") return;
+    const v = bySubject.get(x.subject) ?? { c: 0, t: 0, n: 0 };
+    v.c += x.correct_count;
+    v.t += x.total_questions;
+    v.n += 1;
+    bySubject.set(x.subject, v);
+  });
+
+  // Perkembangan harian (14 hari belajar terakhir): persen benar per hari.
+  const perDay = new Map<string, { c: number; t: number }>();
+  myAttempts.forEach((x) => {
+    const k = dayKey(new Date(x.created_at));
+    const v = perDay.get(k) ?? { c: 0, t: 0 };
+    v.c += x.correct_count;
+    v.t += x.total_questions;
+    perDay.set(k, v);
+  });
+  const dayKeys = [...perDay.keys()].sort().slice(-14);
+  const points = dayKeys.map((k) => {
+    const v = perDay.get(k)!;
+    return { label: new Date(k + "T12:00:00").toLocaleDateString("id-ID", { day: "numeric", month: "numeric" }), pct: percentOf(v.c, v.t), note: v.c + " dari " + v.t + " soal benar" };
+  });
+  const last8 = [...myAttempts].slice(0, 8).reverse();
 
   return (
-    <div className="p-8 max-w-4xl mx-auto mt-4 space-y-8">
-      <div className="text-center space-y-2 mb-8">
-        <h1 className="text-3xl font-bold text-foreground flex items-center justify-center gap-2">
-          <FileText className="text-primary" size={32} />
-          Laporan Perkembangan Belajar
-        </h1>
-        <p className="text-muted-foreground">Ringkasan hasil belajar Banafsha secara keseluruhan.</p>
-      </div>
-
-      {/* Ringkasan Angka */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="bg-card p-6 rounded-3xl border shadow-sm text-center">
-          <p className="text-sm text-muted-foreground font-medium mb-1">Total Sesi Latihan</p>
-          <p className="text-4xl font-bold text-primary">{stats.totalSessions}</p>
-        </div>
-        <div className="bg-card p-6 rounded-3xl border shadow-sm text-center">
-          <p className="text-sm text-muted-foreground font-medium mb-1">Total Soal Dikerjakan</p>
-          <p className="text-4xl font-bold text-green-600">{stats.totalQuestions}</p>
-        </div>
-        <div className="bg-card p-6 rounded-3xl border shadow-sm text-center">
-          <p className="text-sm text-muted-foreground font-medium mb-1">Rata-rata Skor</p>
-          <p className="text-4xl font-bold text-amber-500">{stats.avgScore}%</p>
-        </div>
-      </div>
-
-      {/* Analisis Mapel */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* Mapel Terbaik */}
-        {bestSubject && (
-          <div className="bg-green-50 border border-green-200 p-6 rounded-3xl flex items-start gap-4">
-            <Award className="text-green-600 mt-1" size={32} />
-            <div>
-              <h3 className="font-bold text-green-800 text-lg">Paling Dikuasai</h3>
-              <p className="text-green-700 font-medium text-2xl mt-1">{bestSubject.subject}</p>
-              <p className="text-green-600 text-sm mt-1">Dengan rata-rata nilai {bestSubject.avg}%. Pertahankan!</p>
-            </div>
-          </div>
-        )}
-
-        {/* Mapel Terburuk */}
-        {worstSubject && worstSubject.avg < 80 && (
-          <div className="bg-red-50 border border-red-200 p-6 rounded-3xl flex items-start gap-4">
-            <AlertTriangle className="text-red-600 mt-1" size={32} />
-            <div>
-              <h3 className="font-bold text-red-800 text-lg">Perlu Bimbingan Ekstra</h3>
-              <p className="text-red-700 font-medium text-2xl mt-1">{worstSubject.subject}</p>
-              <p className="text-red-600 text-sm mt-1">Rata-rata nilai {worstSubject.avg}%. Ayo ajak anak belajar lagi.</p>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Kesimpulan Otomatis */}
-      <div className="bg-primary/10 border border-primary/40 p-6 rounded-3xl flex items-start gap-4 mt-8">
-        <CheckCircle2 className="text-primary mt-1" size={24} />
+    <div className="mx-auto mt-2 max-w-5xl space-y-8 p-4 sm:p-8">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="font-bold text-primary text-lg">Kesimpulan</h3>
-          <p className="text-primary mt-2 leading-relaxed">
-            {stats.totalSessions === 0 ? "Belum ada data latihan yang cukup untuk memberikan kesimpulan." : 
-             worstSubject && worstSubject.avg < 80 ? 
-             `Secara umum, Banafsha sudah menunjukkan kemajuan yang baik. Namun, disarankan untuk memberikan pendampingan lebih pada mata pelajaran ${worstSubject.subject} agar pemahamannya semakin merata.` : 
-             "Luar biasa! Banafsha menunjukkan penguasaan yang sangat baik di hampir semua mata pelajaran. Berikan apresiasi agar semangat belajarnya terus terjaga."}
-          </p>
+          <h1 className="text-3xl font-bold">📄 Laporan Perkembangan Belajar</h1>
+          <p className="text-muted-foreground">Ringkasan untuk orang tua. Dibuat {new Date().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })}.</p>
+        </div>
+        <div className="flex items-center gap-2 print:hidden">
+          {students.length > 1 && (
+            <select value={name} onChange={(e) => setStudent(e.target.value)} className="rounded-2xl border bg-card px-3 py-2 text-sm">
+              {students.map((n) => (
+                <option key={n} value={n}>{n}</option>
+              ))}
+            </select>
+          )}
+          <button onClick={() => window.print()} className="rounded-full bg-primary px-5 py-2 font-bold text-primary-foreground hover:opacity-90">🖨️ Cetak</button>
         </div>
       </div>
+      {name && <p className="text-lg font-bold">Nama: {name}</p>}
+
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+        {[
+          { l: "Sesi latihan", v: String(myAttempts.length) },
+          { l: "Soal dijawab", v: String(totalQ) },
+          { l: "Soal benar", v: totalOk + " (" + percentOf(totalOk, totalQ) + "%)" },
+          { l: "Materi dikuasai", v: strong.length + " dari " + masteries.length },
+        ].map((k) => (
+          <div key={k.l} className="rounded-3xl bg-card p-4 text-center shadow-sm">
+            <p className="text-sm font-medium text-muted-foreground">{k.l}</p>
+            <p className="text-2xl font-bold text-primary">{k.v}</p>
+          </div>
+        ))}
+      </div>
+
+      <section className="rounded-3xl bg-card p-6 shadow-sm">
+        <h2 className="text-xl font-bold">📈 Perkembangan per hari belajar</h2>
+        <p className="mb-3 text-sm text-muted-foreground">Tiap titik = persen soal benar pada hari itu (semua mapel digabung). Garis putus-putus = target 80%.</p>
+        {points.length > 0 ? <TrendLine points={points} /> : <p className="py-6 text-center text-muted-foreground">Belum ada data latihan.</p>}
+      </section>
+
+      {last8.length > 0 && (
+        <section className="rounded-3xl bg-card p-6 shadow-sm">
+          <h2 className="text-xl font-bold">📊 8 latihan terakhir</h2>
+          <p className="mb-3 text-sm text-muted-foreground">Persen = soal benar dibagi jumlah soal di latihan itu.</p>
+          <ScoreBars items={last8.map((x) => ({ label: new Date(x.created_at).toLocaleDateString("id-ID", { day: "numeric", month: "short" }), sub: SUBJECT_EMOJI[x.subject ?? ""] ?? "📘", pct: x.score_pct, note: (x.subject ?? "Campuran") + ": " + x.correct_count + " dari " + x.total_questions + " benar" }))} />
+          <ScoreLegend />
+        </section>
+      )}
+
+      <section className="rounded-3xl bg-card p-6 shadow-sm">
+        <h2 className="mb-3 text-xl font-bold">📚 Ringkasan per mata pelajaran</h2>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr className="border-b text-muted-foreground">
+                <th className="py-2 pe-3">Mapel</th><th className="pe-3">Latihan</th><th className="pe-3">Soal benar</th><th className="pe-3">Persen benar</th>
+                <th className="pe-3">🌟 Dikuasai</th><th className="pe-3">🚀 Berkembang</th><th className="pe-3">💪 Perlu pendalaman</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[...bySubject.entries()].map(([subject, v]) => {
+                const ms = masteries.filter((m) => m.subject === subject);
+                return (
+                  <tr key={subject} className="border-b last:border-0">
+                    <td className="py-2 pe-3 font-bold">{SUBJECT_EMOJI[subject] ?? "📘"} {subject}</td>
+                    <td className="pe-3">{v.n}</td>
+                    <td className="pe-3">{v.c} dari {v.t}</td>
+                    <td className="pe-3 font-bold">{percentOf(v.c, v.t)}%</td>
+                    <td className="pe-3">{ms.filter((m) => m.level === "dikuasai").length}</td>
+                    <td className="pe-3">{ms.filter((m) => m.level === "berkembang").length}</td>
+                    <td className="pe-3">{ms.filter((m) => m.level === "perlu").length}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {noTable ? (
+        <p className="rounded-3xl bg-amber-100 p-4 text-amber-800">Rincian per materi belum aktif. Jalankan dulu perintah Supabase (langkah-supabase-aman.sql).</p>
+      ) : masteries.length === 0 ? (
+        <p className="rounded-3xl bg-card p-6 text-center text-muted-foreground">Rincian per materi muncul setelah latihan berikutnya.</p>
+      ) : (
+        <>
+          <section className="space-y-3">
+            <h2 className="text-xl font-bold">🧭 Penguasaan materi</h2>
+            <div className="rounded-3xl bg-card p-5 shadow-sm"><MasterySummary masteries={masteries} /></div>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              <div className="rounded-3xl bg-green-100 p-5 text-green-900">
+                <h3 className="font-bold">🌟 Sudah dikuasai</h3>
+                <p className="mt-1 text-sm">{strong.length > 0 ? strong.map((m) => nm(m.skillId)).join(", ") : "Belum ada. Terus berlatih."}</p>
+              </div>
+              <div className="rounded-3xl bg-rose-100 p-5 text-rose-900">
+                <h3 className="font-bold">💪 Perlu pendampingan</h3>
+                <p className="mt-1 text-sm">
+                  {weak.length > 0 ? weak.map((m) => nm(m.skillId) + " (" + m.recentAccuracy + "%)").join(", ") : "Tidak ada saat ini."}
+                </p>
+              </div>
+              <div className="rounded-3xl bg-amber-100 p-5 text-amber-900">
+                <h3 className="font-bold">⏰ Jadwal mengulang</h3>
+                <p className="mt-1 text-sm">{due.length > 0 ? due.slice(0, 6).map((m) => nm(m.skillId)).join(", ") : "Belum ada yang jatuh tempo."}</p>
+              </div>
+            </div>
+            {weak.length > 0 && (
+              <div className="rounded-3xl bg-primary/10 p-5">
+                <h3 className="font-bold">👨‍👩‍👧 Saran untuk orang tua</h3>
+                <ul className="mt-2 list-disc space-y-1 ps-5 text-sm">
+                  {weak.slice(0, 3).map((m) => (
+                    <li key={m.skillId}>
+                      <b>{nm(m.skillId)}</b>: ajak berlatih 10 soal, 2-3 kali seminggu, dengan Latihan Pintar. Bacakan penjelasan jawaban yang salah, lalu minta anak menjelaskan kembali.
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </section>
+          <section className="space-y-3">
+            <h2 className="text-xl font-bold">📋 Rincian per mapel</h2>
+            <MasteryMap rows={myResults} skillNames={skillNames} />
+          </section>
+        </>
+      )}
+
+      <HowToRead />
+      <p className="text-xs text-muted-foreground print:block">
+        Tingkat: {Object.values(LEVEL_INFO).map((l: { emoji: string; label: string }) => l.emoji + " " + l.label).join(" • ")}. Laporan ini dihitung otomatis dari jawaban anak dan bukan pengganti penilaian guru.
+      </p>
     </div>
   );
 }

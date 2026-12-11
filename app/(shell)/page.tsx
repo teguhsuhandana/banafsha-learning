@@ -3,9 +3,11 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { supabase } from "@/lib/supabase";
 import Link from "next/link";
+import { ScoreBars, ScoreLegend } from "@/components/kid/charts";
+import { HowToRead, MasterySummary, PracticeButton, SUBJECT_EMOJI } from "@/components/kid/mastery-panels";
+import { LEVEL_INFO, computeMastery, percentOf, type ResultRow } from "@/lib/mastery";
 
-type Score = { score_pct: number; subject: string | null; created_at: string };
-type Mastery = { subject: string; avg: number; label: string; emoji: string; tone: string; sessions: number };
+type Attempt = { score_pct: number; subject: string | null; created_at: string; correct_count: number; total_questions: number };
 
 const MENU = [
   { href: "/analytics", emoji: "🎮", title: "Latihan Interaktif", color: "var(--kid-yellow)" },
@@ -18,8 +20,10 @@ const MENU = [
 
 export default function DashboardPage() {
   const [stats, setStats] = useState({ questions: 0, skills: 0, attempts: 0 });
-  const [recentScores, setRecentScores] = useState<Score[]>([]);
-  const [mastery, setMastery] = useState<Mastery[]>([]);
+  const [recent, setRecent] = useState<Attempt[]>([]);
+  const [allAttempts, setAllAttempts] = useState<Attempt[]>([]);
+  const [results, setResults] = useState<ResultRow[]>([]);
+  const [skillNames, setSkillNames] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -29,37 +33,43 @@ export default function DashboardPage() {
       const { count: aCount } = await supabase.from("quiz_attempts").select("*", { count: "exact", head: true });
       setStats({ questions: qCount || 0, skills: sCount || 0, attempts: aCount || 0 });
 
-      const { data: scores } = await supabase
+      const { data: attempts } = await supabase
         .from("quiz_attempts")
-        .select("score_pct, subject, created_at")
+        .select("score_pct, subject, created_at, correct_count, total_questions")
         .order("created_at", { ascending: false })
-        .limit(5);
-      if (scores) setRecentScores([...scores].reverse());
+        .limit(2000);
+      const list = (attempts || []) as Attempt[];
+      setAllAttempts(list);
+      setRecent(list.slice(0, 8).reverse());
 
-      const { data: allAttempts } = await supabase.from("quiz_attempts").select("subject, score_pct");
-      if (allAttempts) {
-        const map: Record<string, { total: number; count: number }> = {};
-        allAttempts.forEach((a) => {
-          if (a.subject === "ALL" || !a.subject) return;
-          map[a.subject] ??= { total: 0, count: 0 };
-          map[a.subject].total += a.score_pct;
-          map[a.subject].count += 1;
-        });
-        const list: Mastery[] = Object.keys(map).map((subject) => {
-          const avg = Math.round(map[subject].total / map[subject].count);
-          let label = "Ayo latihan lagi";
-          let emoji = "💪";
-          let tone = "bg-rose-100 text-rose-700";
-          if (avg >= 85) { label = "Hebat sekali!"; emoji = "🌟"; tone = "bg-green-100 text-green-700"; }
-          else if (avg >= 70) { label = "Makin pintar"; emoji = "🚀"; tone = "bg-amber-100 text-amber-700"; }
-          return { subject, avg, label, emoji, tone, sessions: map[subject].count };
-        });
-        setMastery(list.sort((a, b) => a.avg - b.avg));
-      }
+      const { data: skills } = await supabase.from("skills").select("skill_id, name");
+      setSkillNames(Object.fromEntries((skills || []).map((k: any) => [k.skill_id, k.name])));
+
+      const res = await supabase
+        .from("question_results")
+        .select("student_name, subject, skill_id, question_id, is_correct, created_at")
+        .order("created_at", { ascending: false })
+        .limit(5000);
+      if (!res.error) setResults((res.data || []) as ResultRow[]);
       setLoading(false);
     }
     fetchData();
   }, []);
+
+  const masteries = computeMastery(results);
+  const weak = masteries.filter((m) => m.level === "perlu").sort((a, b) => a.recentAccuracy - b.recentAccuracy).slice(0, 3);
+  const due = masteries.filter((m) => m.dueNow && m.level !== "perlu" && m.level !== "baru").slice(0, 3);
+
+  // Persen per mapel dihitung dari JUMLAH SOAL (bukan rata-rata nilai), jadi latihan panjang lebih berbobot.
+  const bySubject = new Map<string, { c: number; t: number; n: number }>();
+  allAttempts.forEach((a) => {
+    if (!a.subject || a.subject === "ALL") return;
+    const v = bySubject.get(a.subject) ?? { c: 0, t: 0, n: 0 };
+    v.c += a.correct_count;
+    v.t += a.total_questions;
+    v.n += 1;
+    bySubject.set(a.subject, v);
+  });
 
   const statCards = [
     { label: "Total Soal", value: stats.questions, emoji: "📝", color: "var(--kid-blue)" },
@@ -69,7 +79,6 @@ export default function DashboardPage() {
 
   return (
     <div className="mx-auto mt-2 max-w-5xl space-y-8 p-4 sm:p-8">
-      {/* Sapaan */}
       <div className="flex flex-wrap items-center justify-center gap-4 text-center sm:justify-start sm:text-left">
         <span className="kid-owl text-6xl" aria-hidden>🦉</span>
         <div>
@@ -78,17 +87,10 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* Kartu statistik */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         {statCards.map((s) => (
-          <div
-            key={s.label}
-            className="flex items-center gap-4 rounded-3xl border-b-[6px] bg-card p-5 shadow-sm"
-            style={{ borderColor: s.color }}
-          >
-            <div className="flex size-14 items-center justify-center rounded-2xl text-3xl" style={{ background: `color-mix(in oklch, ${s.color} 25%, white)` }}>
-              {s.emoji}
-            </div>
+          <div key={s.label} className="flex items-center gap-4 rounded-3xl border-b-[6px] bg-card p-5 shadow-sm" style={{ borderColor: s.color }}>
+            <div className="flex size-14 items-center justify-center rounded-2xl text-3xl" style={{ background: `color-mix(in oklch, ${s.color} 25%, white)` }}>{s.emoji}</div>
             <div>
               <p className="font-medium text-muted-foreground">{s.label}</p>
               <p className="text-3xl font-bold">{loading ? "…" : s.value}</p>
@@ -97,7 +99,6 @@ export default function DashboardPage() {
         ))}
       </div>
 
-      {/* Menu bulat */}
       <section aria-labelledby="mulai">
         <h2 id="mulai" className="mb-5 text-center text-2xl font-bold">Mulai Belajar</h2>
         <div className="grid grid-cols-2 justify-items-center gap-x-4 gap-y-8 pb-3 sm:grid-cols-3 lg:grid-cols-6">
@@ -111,62 +112,70 @@ export default function DashboardPage() {
       </section>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        {/* Grafik */}
         <div className="rounded-3xl bg-card p-6 shadow-sm">
-          <h2 className="mb-4 text-xl font-bold">📈 5 Latihan Terakhir</h2>
-          {recentScores.length === 0 ? (
+          <h2 className="text-xl font-bold">📈 Nilai 8 latihan terakhir</h2>
+          <p className="mb-4 text-sm text-muted-foreground">Setiap batang = satu latihan. Persen = soal benar dibagi semua soal di latihan itu. Sentuh batang untuk melihat rinciannya.</p>
+          {recent.length === 0 ? (
             <div className="py-8 text-center">
               <p className="text-5xl" aria-hidden>🌱</p>
               <p className="mt-2 text-muted-foreground">Belum ada latihan. Yuk mulai yang pertama!</p>
-              <Link href="/analytics" className="mt-4 inline-block rounded-full bg-primary px-6 py-2 font-bold text-primary-foreground shadow-[0_4px_0] shadow-primary/50 hover:-translate-y-0.5">
-                Mulai latihan
-              </Link>
+              <div className="mt-4"><PracticeButton>Mulai latihan</PracticeButton></div>
             </div>
           ) : (
-            <div className="flex h-56 items-end justify-between gap-3 px-2 pt-6">
-              {recentScores.map((s, i) => (
-                <div key={i} className="flex h-full flex-1 flex-col items-center justify-end gap-2">
-                  <div className="relative flex h-full w-full max-w-[56px] flex-col justify-end rounded-t-2xl bg-muted">
-                    <div
-                      className="w-full rounded-t-2xl transition-all duration-700"
-                      style={{
-                        height: `${Math.max(s.score_pct, 5)}%`,
-                        background: s.score_pct >= 80 ? "var(--kid-green)" : s.score_pct >= 60 ? "var(--kid-yellow)" : "var(--kid-pink)",
-                      }}
-                    />
-                  </div>
-                  <p className="text-sm font-bold">{s.score_pct}%</p>
-                </div>
-              ))}
-            </div>
+            <>
+              <ScoreBars
+                items={recent.map((a) => ({
+                  label: new Date(a.created_at).toLocaleDateString("id-ID", { day: "numeric", month: "short" }),
+                  sub: SUBJECT_EMOJI[a.subject ?? ""] ?? "📘",
+                  pct: a.score_pct,
+                  note: (a.subject ?? "Campuran") + ": " + a.correct_count + " dari " + a.total_questions + " soal benar",
+                }))}
+              />
+              <ScoreLegend />
+            </>
           )}
         </div>
 
-        {/* Pemahaman */}
         <div className="rounded-3xl bg-card p-6 shadow-sm">
-          <h2 className="mb-4 text-xl font-bold">🧠 Seberapa Paham Kamu?</h2>
-          {loading ? (
-            <p className="py-8 text-center text-muted-foreground">Sebentar ya, lagi dihitung…</p>
-          ) : mastery.length === 0 ? (
-            <p className="py-8 text-center text-muted-foreground">Kerjakan beberapa latihan dulu, nanti hasilnya muncul di sini.</p>
+          <h2 className="text-xl font-bold">🧠 Seberapa paham kamu?</h2>
+          {masteries.length > 0 ? (
+            <>
+              <p className="mb-3 text-sm text-muted-foreground">Setiap materi dinilai dari 10 soal terakhirnya. Ini jumlah materi di tiap tingkat:</p>
+              <MasterySummary masteries={masteries} />
+              <div className="mt-4 space-y-2 text-sm">
+                {weak.length > 0 && (
+                  <p className="rounded-2xl bg-rose-100 p-3 text-rose-800">
+                    {LEVEL_INFO.perlu.emoji} <b>Perlu latihan:</b> {weak.map((m) => skillNames[m.skillId] ?? m.skillId).join(", ")}
+                  </p>
+                )}
+                {due.length > 0 && (
+                  <p className="rounded-2xl bg-amber-100 p-3 text-amber-800">
+                    ⏰ <b>Waktunya mengulang:</b> {due.map((m) => skillNames[m.skillId] ?? m.skillId).join(", ")}
+                  </p>
+                )}
+                {weak.length === 0 && due.length === 0 && <p className="rounded-2xl bg-green-100 p-3 text-green-800">✅ Hebat! Belum ada yang perlu diulang sekarang.</p>}
+              </div>
+              <div className="mt-4"><PracticeButton /></div>
+            </>
+          ) : bySubject.size > 0 ? (
+            <>
+              <p className="mb-3 text-sm text-muted-foreground">Persen benar tiap mapel, dihitung dari seluruh soal yang pernah dijawab. Rincian per materi muncul setelah latihan berikutnya.</p>
+              <div className="space-y-3">
+                {[...bySubject.entries()].map(([subject, v]) => (
+                  <div key={subject} className="rounded-2xl bg-muted p-3">
+                    <div className="flex justify-between font-bold"><span>{SUBJECT_EMOJI[subject] ?? "📘"} {subject}</span><span>{percentOf(v.c, v.t)}%</span></div>
+                    <p className="text-xs text-muted-foreground">{v.c} dari {v.t} soal benar dalam {v.n} latihan</p>
+                  </div>
+                ))}
+              </div>
+            </>
           ) : (
-            <div className="space-y-3">
-              {mastery.map((m) => (
-                <div key={m.subject} className="flex items-center justify-between gap-3 rounded-2xl bg-muted p-4">
-                  <div>
-                    <p className="font-bold">{m.subject}</p>
-                    <p className="text-sm text-muted-foreground">{m.sessions} kali latihan</p>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <span className="text-xl font-bold">{m.avg}%</span>
-                    <span className={`rounded-full px-3 py-1 text-sm font-bold ${m.tone}`}>{m.emoji} {m.label}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
+            <p className="py-8 text-center text-muted-foreground">Kerjakan beberapa latihan dulu, nanti hasilnya muncul di sini.</p>
           )}
         </div>
       </div>
+
+      <HowToRead />
     </div>
   );
 }
