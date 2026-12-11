@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { ScoreBars, ScoreLegend, TrendLine } from "@/components/kid/charts";
 import { HowToRead, MasteryMap, MasterySummary, SUBJECT_EMOJI } from "@/components/kid/mastery-panels";
+import { skillLabel } from "@/lib/skill-label";
 import { LEVEL_INFO, computeMastery, dayKey, percentOf, type ResultRow } from "@/lib/mastery";
 
 type Attempt = { student_name: string; subject: string | null; total_questions: number; correct_count: number; score_pct: number; created_at: string };
@@ -47,7 +48,7 @@ export default function ReportPage() {
   const weak = masteries.filter((m) => m.level === "perlu").sort((a, b) => a.recentAccuracy - b.recentAccuracy);
   const strong = masteries.filter((m) => m.level === "dikuasai");
   const due = masteries.filter((m) => m.dueNow && m.level !== "baru");
-  const nm = (id: string) => skillNames[id] ?? id;
+  const nm = (id: string) => skillLabel(id, skillNames);
 
   // Persen per mapel dihitung dari jumlah soal, bukan rata-rata nilai tiap latihan.
   const bySubject = new Map<string, { c: number; t: number; n: number }>();

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { LEVEL_INFO, computeMastery, dayKey, percentOf, type Level, type ResultRow, type SkillMastery } from "@/lib/mastery";
 import { StackedBar } from "@/components/kid/charts";
+import { skillLabel } from "@/lib/skill-label";
 
 export const SUBJECT_EMOJI: Record<string, string> = {
   Matematika: "🔢", "Bahasa Indonesia": "📖", English: "🔤", IPAS: "🔬", "Pendidikan Pancasila": "🦅", "Seni & Budaya": "🎨",
@@ -64,7 +65,7 @@ export function MasteryMap({ rows, skillNames }: { rows: ResultRow[]; skillNames
                 return (
                   <div key={m.skillId}>
                     <div className="flex items-center justify-between gap-2 text-sm">
-                      <span className="font-medium">{skillNames[m.skillId] ?? (m.skillId === "-" ? "Materi lain" : m.skillId)}</span>
+                      <span className="font-medium">{skillLabel(m.skillId, skillNames)}</span>
                       <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${info.tone}`}>{info.emoji} {info.label}</span>
                     </div>
                     <div className="mt-1 h-2.5 rounded-full bg-muted">
@@ -80,7 +81,7 @@ export function MasteryMap({ rows, skillNames }: { rows: ResultRow[]; skillNames
             </div>
             <p className="mt-4 rounded-2xl bg-secondary p-3 text-sm font-medium text-secondary-foreground">
               {weak.length > 0
-                ? "👉 Perlu pendalaman: " + weak.map((m) => skillNames[m.skillId] ?? m.skillId).join(", ")
+                ? "👉 Perlu pendalaman: " + weak.map((m) => skillLabel(m.skillId, skillNames)).join(", ")
                 : "✅ Tidak ada materi yang perlu pendalaman saat ini."}
             </p>
           </div>
@@ -112,7 +113,7 @@ export function LearningJournal({ rows, skillNames, days = 7 }: { rows: ResultRo
           if (r.is_correct) v.c += 1;
           perSkill.set(id, v);
         });
-        const name = (id: string) => skillNames[id] ?? id;
+        const name = (id: string) => skillLabel(id, skillNames);
         const strong = [...perSkill].filter(([, v]) => v.t >= 3 && v.c / v.t >= 0.85).map(([id]) => name(id));
         const weak = [...perSkill].filter(([, v]) => v.t >= 3 && v.c / v.t < 0.6).map(([id]) => name(id));
         const subjects = [...new Set(list.map((r) => r.subject))];

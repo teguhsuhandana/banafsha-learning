@@ -5,6 +5,7 @@ import { supabase } from "@/lib/supabase";
 import Link from "next/link";
 import { ScoreBars, ScoreLegend } from "@/components/kid/charts";
 import { HowToRead, MasterySummary, PracticeButton, SUBJECT_EMOJI } from "@/components/kid/mastery-panels";
+import { skillLabel } from "@/lib/skill-label";
 import { LEVEL_INFO, computeMastery, percentOf, type ResultRow } from "@/lib/mastery";
 
 type Attempt = { score_pct: number; subject: string | null; created_at: string; correct_count: number; total_questions: number };
@@ -145,12 +146,12 @@ export default function DashboardPage() {
               <div className="mt-4 space-y-2 text-sm">
                 {weak.length > 0 && (
                   <p className="rounded-2xl bg-rose-100 p-3 text-rose-800">
-                    {LEVEL_INFO.perlu.emoji} <b>Perlu latihan:</b> {weak.map((m) => skillNames[m.skillId] ?? m.skillId).join(", ")}
+                    {LEVEL_INFO.perlu.emoji} <b>Perlu latihan:</b> {weak.map((m) => skillLabel(m.skillId, skillNames)).join(", ")}
                   </p>
                 )}
                 {due.length > 0 && (
                   <p className="rounded-2xl bg-amber-100 p-3 text-amber-800">
-                    ⏰ <b>Waktunya mengulang:</b> {due.map((m) => skillNames[m.skillId] ?? m.skillId).join(", ")}
+                    ⏰ <b>Waktunya mengulang:</b> {due.map((m) => skillLabel(m.skillId, skillNames)).join(", ")}
                   </p>
                 )}
                 {weak.length === 0 && due.length === 0 && <p className="rounded-2xl bg-green-100 p-3 text-green-800">✅ Hebat! Belum ada yang perlu diulang sekarang.</p>}
