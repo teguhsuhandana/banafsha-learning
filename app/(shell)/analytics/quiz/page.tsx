@@ -4,7 +4,8 @@ import { useEffect, useState, Suspense, useRef } from "react";
 import { supabase } from "@/lib/supabase";
 import { useSearchParams, useRouter } from "next/navigation";
 import { Heart, Timer, XCircle, CheckCircle2 } from "lucide-react";
-import { AudioButton, QuestionVisual, SpeakPractice } from "@/components/kid/question-media";
+import { AudioButton, QuestionVisual, SpeakPractice, VerticalSum } from "@/components/kid/question-media";
+import { parseVertical } from "@/lib/vertical";
 import { dedupeByPrompt, isBeyondBook, isGoodQuestion, parseOptions, pickAdaptive, pickFresh, shuffle } from "@/lib/question-pool";
 import { accuracyOf, computeMastery, dueQuestionIds, skillWeights, type ResultRow } from "@/lib/mastery";
 
@@ -285,6 +286,7 @@ function QuizContent() {
   const answered = selectedAnswer !== null;
   const isRight = selectedAnswer === currentQ.answer;
   const shortOptions = options.every((o) => String(o).length <= 14);
+  const vertical = subjectFilter === "Matematika" ? parseVertical(String(currentQ.prompt)) : null;
 
   return (
     <div className="mx-auto max-w-2xl space-y-3 pb-48 sm:px-4">
@@ -313,7 +315,14 @@ function QuizContent() {
       <div className="rounded-3xl bg-card p-4 shadow-md sm:p-6">
         {currentQ.visual ? <div className="[&_svg]:max-h-32 [&_.text-4xl]:text-3xl"><QuestionVisual visual={currentQ.visual} /></div> : null}
         {currentQ.audio ? <AudioButton key={currentQ.id} text={String(currentQ.audio)} /> : null}
-        <h2 className="mb-4 text-lg font-bold leading-snug text-foreground sm:text-2xl">{currentQ.prompt}</h2>
+        {vertical ? (
+          <div className="mb-4 flex flex-col items-center gap-2 py-1">
+            <p className="text-base font-bold text-muted-foreground sm:text-lg">{vertical.title}</p>
+            <VerticalSum a={vertical.a} b={vertical.b} op={vertical.op} className="text-5xl" />
+          </div>
+        ) : (
+          <h2 className="mb-4 text-lg font-bold leading-snug text-foreground sm:text-2xl">{currentQ.prompt}</h2>
+        )}
 
         <div className={`grid gap-2 ${shortOptions ? "grid-cols-2" : "sm:grid-cols-2"}`}>
           {options.map((opt, idx) => {

@@ -2,6 +2,9 @@
 
 import { useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { VerticalSum } from "@/components/kid/question-media";
+import { parseVertical } from "@/lib/vertical";
+import { dedupeByPrompt, isBeyondBook, isGoodQuestion, parseOptions, pickFresh } from "@/lib/question-pool";
 
 export default function PrintPage() {
   const [subject, setSubject] = useState("Matematika");
@@ -13,18 +16,21 @@ export default function PrintPage() {
 
   const generateSheet = async () => {
     setLoading(true);
-    // Mengambil soal acak dari Supabase
-    const { data, error } = await supabase
-      .from("questions")
-      .select("*")
-      .ilike("subject", `%${subject}%`)
-      .is("audio", null) // Hanya soal teks
-      .limit(100);
-
-    if (!error && data) {
-      const shuffled = [...data].sort(() => Math.random() - 0.5);
-      setQuestions(shuffled.slice(0, count));
+    // Ambil SEMUA soal mapel ini, buang yang rusak/kembar/butuh gambar atau suara, lalu pilih beragam.
+    const all: any[] = [];
+    for (let from = 0; from < 20000; from += 1000) {
+      const { data, error } = await supabase.from("questions").select("*").eq("subject", subject).range(from, from + 999);
+      if (error || !data) break;
+      all.push(...data);
+      if (data.length < 1000) break;
     }
+    let pool = dedupeByPrompt(all.filter((q) => !q.audio && !q.visual && isGoodQuestion(q)));
+    if (subject === "Matematika") {
+      const inBook = pool.filter((q) => !isBeyondBook(q));
+      if (inBook.length > 0) pool = inBook;
+    }
+    const { picked } = pickFresh(pool, count, []);
+    setQuestions(picked.map((q) => ({ ...q, options_json: parseOptions(q.options_json) })));
     setLoading(false);
   };
 
@@ -84,17 +90,44 @@ export default function PrintPage() {
           </div>
 
           {/* Daftar Soal */}
-          <div className="space-y-6">
-            {questions.map((q, i) => (
-              <div key={i} className="break-inside-avoid">
-                <p className="font-medium text-lg mb-2">{i + 1}. {q.prompt}</p>
-                <div className="grid grid-cols-2 gap-2 pl-6">
-                  {(q.options_json || []).map((opt: string, j: number) => (
-                    <div key={j}>{String.fromCharCode(65 + j)}. {opt}</div>
+          <div className="space-y-8">
+            {(() => {
+              const items = questions.map((q) => ({ q, v: subject === "Matematika" ? parseVertical(String(q.prompt)) : null }));
+              const sums = items.filter((x) => x.v);
+              const rest = items.filter((x) => !x.v);
+              let n = 0;
+              return (
+                <>
+                  {(["+", "-"] as const).map((op) => {
+                    const group = sums.filter((x) => x.v!.op === op);
+                    if (group.length === 0) return null;
+                    return (
+                      <div key={op} className="break-inside-avoid">
+                        <p className="mb-4 text-lg font-bold">Matematika {op === "+" ? "Pertambahan" : "Pengurangan"}</p>
+                        <div className="grid grid-cols-3 gap-x-6 gap-y-10 sm:grid-cols-4">
+                          {group.map(({ v }, k) => (
+                            <div key={k}>
+                              <p className="mb-1 text-sm">{++n}.</p>
+                              <VerticalSum a={v!.a} b={v!.b} op={v!.op} className="text-3xl" />
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
+                  {rest.map(({ q }, k) => (
+                    <div key={k} className="break-inside-avoid">
+                      <p className="font-medium text-lg mb-2">{++n}. {q.prompt}</p>
+                      <div className="grid grid-cols-2 gap-2 pl-6">
+                        {(q.options_json || []).map((opt: string, j: number) => (
+                          <div key={j}>{String.fromCharCode(65 + j)}. {opt}</div>
+                        ))}
+                      </div>
+                    </div>
                   ))}
-                </div>
-              </div>
-            ))}
+                </>
+              );
+            })()}
           </div>
         </div>
       )}

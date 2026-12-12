@@ -64,6 +64,24 @@ export function shuffle<T>(items: T[]): T[] {
   return arr;
 }
 
+/** Pola soal: kalimat yang sama setelah angka diganti #. Dipakai agar satu kuis tidak penuh dengan pola yang sama. */
+export function templateKey(prompt: string): string {
+  return String(prompt ?? "")
+    .toLowerCase()
+    .replace(/(\d)\s*[-−–]\s*(\d)/g, "$1 kurang $2")
+    .replace(/(\d)\s*\+\s*(\d)/g, "$1 tambah $2")
+    .replace(/(\d)\s*[×x*]\s*(\d)/g, "$1 kali $2")
+    .replace(/\d+/g, "#")
+    .replace(/[^\p{L}#\s]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** Batas jumlah soal berpola sama dalam satu kuis: 10 soal maksimal 2 per pola. */
+export function templateCap(count: number): number {
+  return Math.max(1, Math.floor(count / 5));
+}
+
 /** Kunci pembeda soal: kalimat + gambar + suara (soal bergambar boleh punya kalimat sama). */
 export function questionKey(q: { prompt?: unknown; visual?: unknown; audio?: unknown }): string {
   return (
@@ -109,13 +127,28 @@ export function pickFresh<T extends PoolQuestion>(
   }
   const queues = shuffle([...groups.values()]);
 
+  const cap = templateCap(count);
+  const used = new Map<string, number>();
   const picked: T[] = [];
+  const skipped: T[] = [];
   while (picked.length < count && queues.some((g) => g.length > 0)) {
     for (const group of queues) {
       const next = group.shift();
-      if (next) picked.push(next);
+      if (!next) continue;
+      const tpl = templateKey(String(next.prompt ?? ""));
+      if ((used.get(tpl) ?? 0) >= cap) {
+        skipped.push(next);
+        continue;
+      }
+      used.set(tpl, (used.get(tpl) ?? 0) + 1);
+      picked.push(next);
       if (picked.length >= count) break;
     }
+  }
+  // Kalau pola soal terlalu sedikit untuk mengisi kuis, batas dilonggarkan.
+  for (const q of shuffle(skipped)) {
+    if (picked.length >= count) break;
+    picked.push(q);
   }
   return { picked: shuffle(picked), seen: [...seen, ...picked.map((q) => q.id)].slice(-3000) };
 }
@@ -163,6 +196,9 @@ export function pickAdaptive<T extends PoolQuestion>(
   };
 
   const picked: T[] = [...due];
+  const cap = templateCap(count);
+  const usedTpl = new Map<string, number>();
+  due.forEach((q) => usedTpl.set(templateKey(String(q.prompt ?? "")), (usedTpl.get(templateKey(String(q.prompt ?? ""))) ?? 0) + 1));
   const perSkill = new Map<string, number>();
   due.forEach((q) => perSkill.set(String(q.skill_id ?? "-"), (perSkill.get(String(q.skill_id ?? "-")) ?? 0) + 1));
 
@@ -170,7 +206,8 @@ export function pickAdaptive<T extends PoolQuestion>(
     const weights = left.map((q) => {
       const skill = String(q.skill_id ?? "-");
       const base = opts.skillWeights[skill] ?? 2;
-      return Math.max(0.05, (base * difficultyFactor(q.difficulty)) / (1 + (perSkill.get(skill) ?? 0)));
+      const tplPenalty = (usedTpl.get(templateKey(String(q.prompt ?? ""))) ?? 0) >= cap ? 0.02 : 1;
+      return Math.max(0.01, (base * difficultyFactor(q.difficulty) * tplPenalty) / (1 + (perSkill.get(skill) ?? 0)));
     });
     let r = Math.random() * weights.reduce((a, b) => a + b, 0);
     let idx = 0;
@@ -181,6 +218,8 @@ export function pickAdaptive<T extends PoolQuestion>(
     const chosen = left[idx];
     picked.push(chosen);
     perSkill.set(String(chosen.skill_id ?? "-"), (perSkill.get(String(chosen.skill_id ?? "-")) ?? 0) + 1);
+    const tk = templateKey(String(chosen.prompt ?? ""));
+    usedTpl.set(tk, (usedTpl.get(tk) ?? 0) + 1);
     left.splice(idx, 1);
   }
   return { picked: shuffle(picked), seen: [...seen, ...picked.map((q) => q.id)].slice(-3000) };

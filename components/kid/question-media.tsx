@@ -244,3 +244,20 @@ export function SpeakPractice({ target }: { target: string }) {
     </div>
   );
 }
+
+/** Soal hitung bersusun ke bawah seperti di buku tulis. */
+export function VerticalSum({ a, b, op, className = "text-4xl" }: { a: number; b: number; op: "+" | "-"; className?: string }) {
+  return (
+    <div
+      className={"inline-grid grid-cols-[auto_auto] items-center gap-x-3 font-mono font-bold tabular-nums leading-tight " + className}
+      role="img"
+      aria-label={a + (op === "+" ? " ditambah " : " dikurangi ") + b}
+    >
+      <span />
+      <span className="text-right">{a}</span>
+      <span>{op === "+" ? "+" : "−"}</span>
+      <span className="text-right">{b}</span>
+      <span className="col-span-2 mt-1 border-t-4 border-current" />
+    </div>
+  );
+}

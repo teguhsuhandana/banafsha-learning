@@ -18,6 +18,9 @@ export type AutoQuestion = {
 export type AutoKind = { id: string; subject: "Matematika" | "English"; label: string };
 
 export const AUTO_KINDS: AutoKind[] = [
+  { id: "place", subject: "Matematika", label: "Nilai tempat: puluhan dan satuan" },
+  { id: "compare", subject: "Matematika", label: "Membandingkan bilangan (<, >, =)" },
+  { id: "order", subject: "Matematika", label: "Mengurutkan bilangan" },
   { id: "add20", subject: "Matematika", label: "Tambah sampai 20 (sesuai buku)" },
   { id: "sub20", subject: "Matematika", label: "Kurang sampai 20 (sesuai buku)" },
   { id: "story20", subject: "Matematika", label: "Soal cerita tambah/kurang sampai 20" },
@@ -96,8 +99,59 @@ function rep(n: number, times: number): string {
   return Array.from({ length: times }, () => String(n)).join(" + ");
 }
 
+/** Ambil 3 pilihan berbeda: jawaban benar + pengecoh (yang sama atau kembar dibuang). */
+function three(correct: string, distractors: string[]): string[] | null {
+  const list = [correct, ...distractors.filter((d, i, a) => d !== correct && a.indexOf(d) === i)];
+  return list.length >= 3 ? shuffle(list.slice(0, 3)) : null;
+}
+
 function make(kind: string): AutoQuestion | null {
   switch (kind) {
+    case "place": {
+      const n = int(11, 99);
+      const t = Math.floor(n / 10);
+      const u = n % 10;
+      const v = pick([0, 1, 2]);
+      if (v === 0) {
+        const answer = t + " puluhan dan " + u + " satuan";
+        const options = three(answer, [u + " puluhan dan " + t + " satuan", t + " puluhan dan " + ((u + 1) % 10) + " satuan", ((t % 9) + 1) + " puluhan dan " + u + " satuan"]);
+        if (!options) return null;
+        return { subject: "Matematika", skill_id: "MTH-02", difficulty: "Mudah", prompt: "Bilangan " + n + " terdiri dari...", options, answer, explain: n + " = " + t + " puluhan dan " + u + " satuan." };
+      }
+      if (v === 1) {
+        const options = three(String(n), [String(u * 10 + t), String(n + 1), String(n - 1)]);
+        if (!options) return null;
+        return { subject: "Matematika", skill_id: "MTH-02", difficulty: "Sedang", prompt: t + " puluhan dan " + u + " satuan sama dengan bilangan...", options, answer: String(n), explain: t + " puluhan = " + t * 10 + ", ditambah " + u + " satuan = " + n + "." };
+      }
+      if (t === u) return null;
+      const tens = Math.random() < 0.5;
+      const digit = tens ? t : u;
+      if (!tens && u === 0) return null;
+      const answer = tens ? String(t * 10) : String(u);
+      const options = three(answer, tens ? [String(t), String(u), String(t * 10 + 1)] : [String(u * 10), String(t), String(t * 10)]);
+      if (!options) return null;
+      return { subject: "Matematika", skill_id: "MTH-02", difficulty: "Sedang", prompt: "Nilai angka " + digit + " pada bilangan " + n + " adalah...", options, answer, explain: "Angka " + digit + " pada " + n + " ada di tempat " + (tens ? "puluhan, jadi nilainya " + t * 10 : "satuan, jadi nilainya " + u) + "." };
+    }
+    case "compare": {
+      const v = pick([0, 1, 2]);
+      if (v === 2) {
+        const a = int(10, 99);
+        const b = int(10, 99);
+        if (a === b) return null;
+        const answer = a < b ? "<" : ">";
+        return { subject: "Matematika", skill_id: "MTH-03", difficulty: "Mudah", prompt: "Tanda yang tepat untuk " + a + " ... " + b + " adalah", options: shuffle(["<", ">", "="]), answer, explain: a + " " + (a < b ? "lebih kecil dari" : "lebih besar dari") + " " + b + ", jadi tandanya " + answer + "." };
+      }
+      const nums = shuffle(Array.from({ length: 90 }, (_, i) => i + 10)).slice(0, 3);
+      const target = v === 0 ? Math.max(...nums) : Math.min(...nums);
+      return { subject: "Matematika", skill_id: "MTH-03", difficulty: "Mudah", prompt: "Dari bilangan " + nums.join(", ") + ", manakah yang paling " + (v === 0 ? "besar" : "kecil") + "?", options: nums.map(String), answer: String(target), explain: "Bilangan yang paling " + (v === 0 ? "besar" : "kecil") + " adalah " + target + "." };
+    }
+    case "order": {
+      const nums = shuffle(Array.from({ length: 90 }, (_, i) => i + 10)).slice(0, 3);
+      const asc = [...nums].sort((x, y) => x - y);
+      const desc = [...asc].reverse();
+      const mixed = [asc[1], asc[0], asc[2]];
+      return { subject: "Matematika", skill_id: "MTH-03", difficulty: "Sedang", prompt: "Bilangan " + nums.join(", ") + " diurutkan dari yang terkecil menjadi...", options: shuffle([asc.join(", "), desc.join(", "), mixed.join(", ")]), answer: asc.join(", "), explain: "Urutan dari terkecil: " + asc.join(", ") + "." };
+    }
     case "mul": {
       const t = pick([1, 2, 3]);
       const b = int(1, 10);
@@ -304,8 +358,9 @@ function make(kind: string): AutoQuestion | null {
       const word = pick(SPELL_WORDS);
       const wrong = misspell(word);
       if (wrong.length < 2) return null;
+      const wordSkill = FAMILY.includes(word) ? "ENG-U1-01" : CLASSROOM.includes(word) ? "ENG-U2-01" : "ENG-U3-01";
       return {
-        subject: "English", skill_id: "ENG-U1-01", difficulty: "Sedang",
+        subject: "English", skill_id: wordSkill, difficulty: "Sedang",
         prompt: "Dengarkan. Bagaimana cara menulis kata yang kamu dengar?",
         options: shuffle([word, ...wrong]), answer: word,
         explain: "Tulisan yang benar adalah \"" + word + "\". Kadang cara menulis dan cara mengucapkan berbeda.", audio: word,
@@ -326,16 +381,33 @@ function make(kind: string): AutoQuestion | null {
 }
 
 /** Buat sampai `count` soal berbeda dari jenis `kind`, dan lewati yang sudah ada (existingKeys). */
-export function makeBatch(kind: string, count: number, existingKeys: Set<string>): AutoQuestion[] {
+export function makeBatch(kind: string, count: number, existingKeys: Set<string>, skill?: string): AutoQuestion[] {
   const result: AutoQuestion[] = [];
   const seen = new Set(existingKeys);
-  for (let tries = 0; tries < count * 40 && result.length < count; tries++) {
+  for (let tries = 0; tries < count * 60 && result.length < count; tries++) {
     const q = make(kind);
     if (!q) continue;
+    if (skill && q.skill_id !== skill) continue;
     const key = questionKey({ prompt: q.prompt, visual: q.visual, audio: q.audio });
     if (seen.has(key)) continue;
     seen.add(key);
     result.push(q);
   }
   return result;
+}
+
+/** Campur beberapa jenis soal otomatis secara bergiliran (untuk satu materi yang punya banyak jenis). */
+export function makeMixed(kinds: string[], count: number, existing: Set<string>, skill?: string): AutoQuestion[] {
+  const seen = new Set(existing);
+  const out: AutoQuestion[] = [];
+  for (let round = 0; round < count * 2 && out.length < count; round++) {
+    for (const kind of kinds) {
+      if (out.length >= count) break;
+      const [q] = makeBatch(kind, 1, seen, skill);
+      if (!q) continue;
+      seen.add(questionKey({ prompt: q.prompt, visual: q.visual, audio: q.audio }));
+      out.push(q);
+    }
+  }
+  return out;
 }

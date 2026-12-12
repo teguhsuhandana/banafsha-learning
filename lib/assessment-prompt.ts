@@ -26,6 +26,10 @@ export const SCOPES: Scope[] = [
     text: "desk, whiteboard, pencil, eraser; What is this? This is a ...; Where is the pencil? It is in the pencil case." },
   { id: "ENG-K2-4", subject: "English", label: "Colors & Numbers (warna dasar)",
     text: "red, blue, yellow, green; numbers 1-10; What color is this? It is red. (warna selain red adalah tambahan di luar buku)" },
+  { id: "MAT-P1", subject: "Matematika", label: "Pengayaan: tambah bersusun dengan menyimpan (sampai 100)", maxNumber: 100,
+    text: "Penjumlahan dua bilangan dua angka dengan menyimpan (contoh 38 + 27), hasil paling besar 100. Ini pengayaan di luar buku Kelas II." },
+  { id: "MAT-P2", subject: "Matematika", label: "Pengayaan: kurang bersusun dengan meminjam (sampai 100)", maxNumber: 100,
+    text: "Pengurangan dua bilangan dua angka dengan meminjam (contoh 62 - 28), angka paling besar 100. Ini pengayaan di luar buku Kelas II." },
   { id: "MAT-X1", subject: "Matematika", label: "Perkalian 1, 2, dan 3 (tambahan di luar buku)", maxNumber: 30,
     text: "Perkalian dengan 1, 2, dan 3 (faktor lainnya 1 sampai 10, hasil paling besar 30); penjumlahan berulang; soal cerita kelompok benda yang sama banyak (misalnya tiap kantong berisi sama banyak). Jangan memakai pembagian." },
   { id: "IND-1", subject: "Bahasa Indonesia", label: "Bab 1: Mengenal Perasaan",
@@ -84,7 +88,7 @@ Keluarkan HANYA JSON array berisi teks pilihan yang kamu pilih, urut sesuai nomo
 
 export type PromptInput = {
   subject: string;
-  scope: Scope | null;
+  scopes: Scope[];
   extraText: string;
   difficulty: string;
   count: number;
@@ -97,8 +101,10 @@ export function buildGenerationPrompt(i: PromptInput): string {
     i.difficulty === "Campuran"
       ? "campuran: 40% easy, 40% medium, 20% challenging (tetap dalam batas materi)"
       : ({ Mudah: "easy (satu langkah)", Sedang: "medium (dua langkah atau cerita pendek)", HOTS: "challenging (penalaran sederhana, tetap kelas 2)" } as Record<string, string>)[i.difficulty] || "medium";
-  const batas = [i.scope ? i.scope.label + ": " + i.scope.text : "", i.extraText.trim()].filter(Boolean).join("\n");
-  const maxNote = i.scope?.maxNumber ? "\nBATAS ANGKA: semua angka dan hasil maksimal " + i.scope.maxNumber + "." : "";
+  const limits = i.scopes.map((x) => x.maxNumber).filter((n): n is number => typeof n === "number");
+  const maxNumber = limits.length > 0 ? Math.max(...limits) : undefined;
+  const batas = [...i.scopes.map((x) => x.label + ": " + x.text), i.extraText.trim()].filter(Boolean).join("\n");
+  const maxNote = maxNumber ? "\nBATAS ANGKA: semua angka dan hasil maksimal " + maxNumber + "." : "";
   return (
     "Buat " + i.count + " soal pilihan ganda mata pelajaran \"" + i.subject + "\".\n" +
     "Tingkat kesulitan: " + level + ".\n" +
