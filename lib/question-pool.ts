@@ -79,7 +79,18 @@ export function templateKey(prompt: string): string {
 
 /** Batas jumlah soal berpola sama dalam satu kuis: 10 soal maksimal 2 per pola. */
 export function templateCap(count: number): number {
-  return Math.max(1, Math.floor(count / 5));
+  return Math.min(6, Math.max(1, Math.floor(count / 5)));
+}
+
+/** Urutkan: soal yang paling jarang muncul didahulukan; soal yang sudah sering muncul "ditarik" ke belakang. */
+function leastExposedFirst<T extends PoolQuestion>(list: T[], exposure?: Map<string, number>): T[] {
+  const shuffled = shuffle(list);
+  if (!exposure || exposure.size === 0) return shuffled;
+  const bucket = (q: T) => Math.min(exposure.get(q.id) ?? 0, 3);
+  return shuffled
+    .map((q, i) => ({ q, i }))
+    .sort((a, b) => bucket(a.q) - bucket(b.q) || a.i - b.i)
+    .map((x) => x.q);
 }
 
 /** Kunci pembeda soal: kalimat + gambar + suara (soal bergambar boleh punya kalimat sama). */
@@ -112,6 +123,7 @@ export function pickFresh<T extends PoolQuestion>(
   pool: T[],
   count: number,
   seenIds: string[],
+  exposure?: Map<string, number>,
 ): { picked: T[]; seen: string[] } {
   let seen = seenIds;
   let fresh = pool.filter((q) => !seen.includes(q.id));
@@ -121,7 +133,7 @@ export function pickFresh<T extends PoolQuestion>(
   }
 
   const groups = new Map<string, T[]>();
-  for (const q of shuffle(fresh)) {
+  for (const q of leastExposedFirst(fresh, exposure)) {
     const key = String(q.skill_id ?? "-");
     groups.set(key, [...(groups.get(key) ?? []), q]);
   }
@@ -145,22 +157,34 @@ export function pickFresh<T extends PoolQuestion>(
       if (picked.length >= count) break;
     }
   }
-  // Kalau pola soal terlalu sedikit untuk mengisi kuis, batas dilonggarkan.
-  for (const q of shuffle(skipped)) {
-    if (picked.length >= count) break;
-    picked.push(q);
+  // Kalau pola soal terlalu sedikit untuk mengisi kuis, sisanya diisi bergiliran antar-pola (bukan dari satu pola saja).
+  const byTemplate = new Map<string, T[]>();
+  for (const q of skipped) {
+    const k = templateKey(String(q.prompt ?? ""));
+    byTemplate.set(k, [...(byTemplate.get(k) ?? []), q]);
+  }
+  const rounds = shuffle([...byTemplate.values()]);
+  while (picked.length < count && rounds.some((g) => g.length > 0)) {
+    for (const g of rounds) {
+      const next = g.shift();
+      if (next) picked.push(next);
+      if (picked.length >= count) break;
+    }
   }
   return { picked: shuffle(picked), seen: [...seen, ...picked.map((q) => q.id)].slice(-3000) };
 }
 
 /** Soal tambah/kurang yang angkanya melebihi 20 (buku Matematika Kelas II Bab 2 hanya sampai 20). */
 export function isBeyondBook(q: PoolQuestion): boolean {
-  if (!/^MTH-0[4-7]$/.test(String(q.skill_id ?? ""))) return false;
+  const skill = String(q.skill_id ?? "");
   const nums = (String(q.prompt ?? "") + " " + String(q.answer ?? "")).match(/\d+/g) ?? [];
-  return nums.some((n) => Number(n) > 20);
+  if (/^MTH-0[4-7]$/.test(skill)) return nums.some((n) => Number(n) > 20);
+  if (/^MTH-0[1-3]$/.test(skill)) return nums.some((n) => Number(n) > 100) || /ratusan/i.test(String(q.prompt ?? ""));
+  return false;
 }
 
 export type AdaptiveOptions = {
+  exposure?: Map<string, number>;
   skillWeights: Record<string, number>;
   dueIds: Set<string>;
   subjectAccuracy: number | null;
@@ -207,7 +231,8 @@ export function pickAdaptive<T extends PoolQuestion>(
       const skill = String(q.skill_id ?? "-");
       const base = opts.skillWeights[skill] ?? 2;
       const tplPenalty = (usedTpl.get(templateKey(String(q.prompt ?? ""))) ?? 0) >= cap ? 0.02 : 1;
-      return Math.max(0.01, (base * difficultyFactor(q.difficulty) * tplPenalty) / (1 + (perSkill.get(skill) ?? 0)));
+      const seenBefore = 1 + 0.7 * (opts.exposure?.get(q.id) ?? 0);
+      return Math.max(0.01, (base * difficultyFactor(q.difficulty) * tplPenalty) / ((1 + (perSkill.get(skill) ?? 0)) * seenBefore));
     });
     let r = Math.random() * weights.reduce((a, b) => a + b, 0);
     let idx = 0;

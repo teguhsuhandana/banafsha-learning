@@ -58,6 +58,14 @@ function QuizContent() {
         if (inBook.length > 0) pool = inBook;
       }
 
+      // Soal yang ditandai "aneh" tidak dipakai lagi.
+      const flagRes = await supabase.from("question_flags").select("question_id").limit(5000);
+      const flagged = new Set<string>((flagRes.error ? [] : flagRes.data || []).map((f: { question_id: string }) => f.question_id));
+      if (flagged.size > 0) {
+        const clean = pool.filter((q) => !flagged.has(q.id));
+        if (clean.length > 0) pool = clean;
+      }
+
       // Ingat soal yang sudah pernah muncul di perangkat ini.
       const storeKey = "banafsha-seen:" + studentName + ":" + subjectFilter;
       let seen: string[] = [];
@@ -67,23 +75,30 @@ function QuizContent() {
         seen = [];
       }
 
-      let result = pickFresh(pool, limitCount, seen);
-      if (mode === "pintar") {
-        // Latihan pintar: ulang soal yang pernah salah, dan perbanyak materi yang masih lemah.
-        const res = await supabase
-          .from("question_results")
-          .select("student_name, subject, skill_id, question_id, is_correct, created_at")
-          .eq("student_name", studentName)
-          .eq("subject", subjectFilter)
-          .order("created_at", { ascending: false })
-          .limit(2000);
-        const rows = (res.error ? [] : res.data || []) as ResultRow[];
-        result = pickAdaptive(pool, limitCount, seen, {
-          skillWeights: skillWeights(computeMastery(rows)),
-          dueIds: dueQuestionIds(rows),
-          subjectAccuracy: accuracyOf(rows),
-        });
-      }
+      // Hitung berapa kali tiap soal sudah muncul: soal yang sering muncul "ditarik", digantikan soal lain.
+      const res = await supabase
+        .from("question_results")
+        .select("student_name, subject, skill_id, question_id, is_correct, created_at")
+        .eq("student_name", studentName)
+        .eq("subject", subjectFilter)
+        .order("created_at", { ascending: false })
+        .limit(5000);
+      const rows = (res.error ? [] : res.data || []) as ResultRow[];
+      const exposure = new Map<string, number>();
+      rows.forEach((r) => {
+        if (r.question_id) exposure.set(r.question_id, (exposure.get(r.question_id) ?? 0) + 1);
+      });
+
+      // Latihan pintar: ulang soal yang pernah salah, dan perbanyak materi yang masih lemah.
+      const result =
+        mode === "pintar"
+          ? pickAdaptive(pool, limitCount, seen, {
+              exposure,
+              skillWeights: skillWeights(computeMastery(rows)),
+              dueIds: dueQuestionIds(rows),
+              subjectAccuracy: accuracyOf(rows),
+            })
+          : pickFresh(pool, limitCount, seen, exposure);
       try {
         localStorage.setItem(storeKey, JSON.stringify(result.seen));
       } catch {
@@ -357,6 +372,7 @@ function QuizContent() {
             </p>
             <p className="mt-1 line-clamp-2 text-sm">{currentQ.explain || "Tidak ada penjelasan."}</p>
             {currentQ.audio ? <SpeakPractice target={String(currentQ.audio)} /> : null}
+            <FlagButton key={currentQ.id} questionId={String(currentQ.id)} student={studentName} />
             {lives > 0 && (
               <button onClick={nextQuestion} className="mt-3 w-full rounded-full bg-primary py-3 text-lg font-bold text-primary-foreground shadow-[0_4px_0] shadow-primary/50 active:translate-y-0.5">
                 {currentIndex + 1 < questions.length ? "Lanjut ➡️" : "Lihat Hasil 🏁"}
@@ -366,6 +382,19 @@ function QuizContent() {
         </div>
       )}
     </div>
+  );
+}
+
+function FlagButton({ questionId, student }: { questionId: string; student: string }) {
+  const [state, setState] = useState<"idle" | "done">("idle");
+  async function flag() {
+    setState("done");
+    await supabase.from("question_flags").insert({ question_id: questionId, student_name: student });
+  }
+  return (
+    <button type="button" onClick={flag} disabled={state === "done"} className="mt-2 block text-xs font-medium underline opacity-70 disabled:no-underline">
+      {state === "done" ? "Terima kasih, soal ini tidak akan muncul lagi." : "🚩 Soal ini aneh"}
+    </button>
   );
 }
 

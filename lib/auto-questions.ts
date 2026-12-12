@@ -19,6 +19,7 @@ export type AutoKind = { id: string; subject: "Matematika" | "English"; label: s
 
 export const AUTO_KINDS: AutoKind[] = [
   { id: "place", subject: "Matematika", label: "Nilai tempat: puluhan dan satuan" },
+  { id: "place3", subject: "Matematika", label: "Nilai tempat: ratusan (pengayaan, sampai 999)" },
   { id: "compare", subject: "Matematika", label: "Membandingkan bilangan (<, >, =)" },
   { id: "order", subject: "Matematika", label: "Mengurutkan bilangan" },
   { id: "add20", subject: "Matematika", label: "Tambah sampai 20 (sesuai buku)" },
@@ -131,6 +132,37 @@ function make(kind: string): AutoQuestion | null {
       const options = three(answer, tens ? [String(t), String(u), String(t * 10 + 1)] : [String(u * 10), String(t), String(t * 10)]);
       if (!options) return null;
       return { subject: "Matematika", skill_id: "MTH-02", difficulty: "Sedang", prompt: "Nilai angka " + digit + " pada bilangan " + n + " adalah...", options, answer, explain: "Angka " + digit + " pada " + n + " ada di tempat " + (tens ? "puluhan, jadi nilainya " + t * 10 : "satuan, jadi nilainya " + u) + "." };
+    }
+    case "place3": {
+      const h = int(1, 9);
+      const t = int(0, 9);
+      const u = int(0, 9);
+      if (h === t || t === u || h === u) return null;
+      const n = h * 100 + t * 10 + u;
+      const v = pick([0, 1, 2, 3]);
+      if (v === 0) {
+        const answer = h + " ratusan, " + t + " puluhan, " + u + " satuan";
+        const options = three(answer, [t + " ratusan, " + h + " puluhan, " + u + " satuan", h + " ratusan, " + u + " puluhan, " + t + " satuan", u + " ratusan, " + t + " puluhan, " + h + " satuan"]);
+        if (!options) return null;
+        return { subject: "Matematika", skill_id: "MTH-02", difficulty: "Sedang", prompt: "Bilangan " + n + " terdiri dari...", options, answer, explain: n + " = " + h + " ratusan, " + t + " puluhan, dan " + u + " satuan." };
+      }
+      if (v === 1) {
+        const options = three(String(n), [String(t * 100 + h * 10 + u), String(u * 100 + t * 10 + h), String(h * 100 + u * 10 + t)]);
+        if (!options) return null;
+        return { subject: "Matematika", skill_id: "MTH-02", difficulty: "Sedang", prompt: h + " ratusan, " + t + " puluhan, dan " + u + " satuan sama dengan bilangan...", options, answer: String(n), explain: h * 100 + " + " + t * 10 + " + " + u + " = " + n + "." };
+      }
+      if (v === 2) {
+        const options = three(String(h), [String(t), String(u), String(h * 100)]);
+        if (!options) return null;
+        return { subject: "Matematika", skill_id: "MTH-02", difficulty: "Mudah", prompt: "Pada bilangan " + n + ", angka yang menempati nilai ratusan adalah...", options, answer: String(h), explain: "Angka paling kiri pada " + n + " adalah " + h + " dan menempati tempat ratusan." };
+      }
+      const place = pick([0, 1, 2]);
+      const digit = place === 0 ? h : place === 1 ? t : u;
+      if (digit === 0) return null;
+      const value = place === 0 ? h * 100 : place === 1 ? t * 10 : u;
+      const options = three(String(value), place === 0 ? [String(h), String(h * 10), String(t * 10)] : place === 1 ? [String(t), String(t * 100), String(h * 100)] : [String(u * 10), String(u * 100), String(t)]);
+      if (!options) return null;
+      return { subject: "Matematika", skill_id: "MTH-02", difficulty: "Sedang", prompt: "Nilai angka " + digit + " pada bilangan " + n + " adalah...", options, answer: String(value), explain: "Angka " + digit + " pada " + n + " ada di tempat " + (place === 0 ? "ratusan" : place === 1 ? "puluhan" : "satuan") + ", jadi nilainya " + value + "." };
     }
     case "compare": {
       const v = pick([0, 1, 2]);

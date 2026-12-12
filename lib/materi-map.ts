@@ -10,7 +10,7 @@ export type MateriInfo = {
 
 export const MATERI: Record<string, MateriInfo> = {
   "MTH-01": { scopeIds: ["MAT-B1", "MAT-B7"], autos: ["count"] },
-  "MTH-02": { scopeIds: ["MAT-B1", "MAT-B7"], autos: ["place"], tip: "Soal nilai tempat yang lama hanya punya satu pola. Pakai jenis otomatis supaya lebih bervariasi." },
+  "MTH-02": { scopeIds: ["MAT-B1", "MAT-B7"], autos: ["place", "place3"], tip: "Soal nilai tempat yang lama hanya punya satu pola. Pakai jenis otomatis supaya lebih bervariasi." },
   "MTH-03": { scopeIds: ["MAT-B1", "MAT-B7"], autos: ["compare", "order"] },
   "MTH-04": { scopeIds: ["MAT-B2"], autos: ["add20"] },
   "MTH-05": { scopeIds: ["MAT-P1"], autos: [], beyondBook: true },

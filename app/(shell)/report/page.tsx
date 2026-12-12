@@ -16,6 +16,9 @@ export default function ReportPage() {
   const [student, setStudent] = useState("");
   const [noTable, setNoTable] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [notes, setNotes] = useState<{ student_name: string; note: string; created_at: string }[]>([]);
+  const [noteText, setNoteText] = useState("");
+  const [flagged, setFlagged] = useState<{ id: string; prompt: string }[]>([]);
 
   useEffect(() => {
     async function load() {
@@ -30,6 +33,14 @@ export default function ReportPage() {
         .limit(5000);
       if (res.error) setNoTable(true);
       else setResults((res.data || []) as ResultRow[]);
+      const nt = await supabase.from("learning_notes").select("student_name, note, created_at").order("created_at", { ascending: false }).limit(100);
+      if (!nt.error) setNotes((nt.data || []) as typeof notes);
+      const fl = await supabase.from("question_flags").select("question_id").limit(200);
+      const ids = [...new Set((fl.error ? [] : fl.data || []).map((f: { question_id: string }) => f.question_id))].slice(0, 100);
+      if (ids.length > 0) {
+        const qs = await supabase.from("questions").select("id, prompt").in("id", ids);
+        setFlagged(((qs.data || []) as { id: string; prompt: string }[]));
+      }
       setLoading(false);
     }
     load();
@@ -199,6 +210,52 @@ export default function ReportPage() {
             <MasteryMap rows={myResults} skillNames={skillNames} />
           </section>
         </>
+      )}
+
+      <section className="space-y-3 print:break-inside-avoid">
+        <h2 className="text-xl font-bold">📝 Catatan Orang Tua</h2>
+        <div className="space-y-2 rounded-3xl bg-card p-5 shadow-sm">
+          <textarea
+            value={noteText}
+            onChange={(e) => setNoteText(e.target.value)}
+            rows={3}
+            placeholder="Contoh: Hari ini masih bingung perkalian 3. Besok diulang pakai kelereng."
+            className="w-full rounded-2xl border bg-background p-3 text-sm print:hidden"
+          />
+          <button
+            type="button"
+            disabled={!noteText.trim() || !name}
+            onClick={async () => {
+              const { error } = await supabase.from("learning_notes").insert({ student_name: name, note: noteText.trim() });
+              if (error) {
+                alert("Catatan belum bisa disimpan. Jalankan dulu perintah Supabase tahap 11.");
+                return;
+              }
+              setNotes([{ student_name: name, note: noteText.trim(), created_at: new Date().toISOString() }, ...notes]);
+              setNoteText("");
+            }}
+            className="rounded-full bg-primary px-5 py-2 font-bold text-primary-foreground disabled:opacity-50 print:hidden"
+          >
+            Simpan catatan
+          </button>
+          {notes.filter((n) => !name || n.student_name === name).slice(0, 8).map((n, i) => (
+            <p key={i} className="rounded-2xl bg-muted p-3 text-sm">
+              <b>{new Date(n.created_at).toLocaleDateString("id-ID", { day: "numeric", month: "short" })}:</b> {n.note}
+            </p>
+          ))}
+        </div>
+      </section>
+
+      {flagged.length > 0 && (
+        <section className="space-y-3 print:hidden">
+          <h2 className="text-xl font-bold">🚩 Soal yang ditandai aneh ({flagged.length})</h2>
+          <div className="space-y-2 rounded-3xl bg-card p-5 shadow-sm">
+            <p className="text-sm text-muted-foreground">Soal ini tidak muncul lagi di latihan dan cetak. Periksa, lalu hapus dari bank soal lewat Supabase kalau memang salah.</p>
+            {flagged.map((f) => (
+              <p key={f.id} className="rounded-2xl bg-muted p-3 text-sm">{f.prompt}</p>
+            ))}
+          </div>
+        </section>
       )}
 
       <HowToRead />

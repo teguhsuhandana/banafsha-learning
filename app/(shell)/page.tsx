@@ -6,6 +6,7 @@ import Link from "next/link";
 import { ScoreBars, ScoreLegend } from "@/components/kid/charts";
 import { HowToRead, MasterySummary, PracticeButton, SUBJECT_EMOJI } from "@/components/kid/mastery-panels";
 import { skillLabel } from "@/lib/skill-label";
+import { computeBadges } from "@/lib/badges";
 import { LEVEL_INFO, computeMastery, percentOf, type ResultRow } from "@/lib/mastery";
 
 type Attempt = { score_pct: number; subject: string | null; created_at: string; correct_count: number; total_questions: number };
@@ -58,6 +59,7 @@ export default function DashboardPage() {
   }, []);
 
   const masteries = computeMastery(results);
+  const badges = computeBadges(allAttempts, results, masteries);
   const weak = masteries.filter((m) => m.level === "perlu").sort((a, b) => a.recentAccuracy - b.recentAccuracy).slice(0, 3);
   const due = masteries.filter((m) => m.dueNow && m.level !== "perlu" && m.level !== "baru").slice(0, 3);
 
@@ -175,6 +177,20 @@ export default function DashboardPage() {
           )}
         </div>
       </div>
+
+      <section className="rounded-3xl bg-card p-6 shadow-sm">
+        <h2 className="text-xl font-bold">🏅 Lencana Kamu</h2>
+        <p className="mb-4 text-sm text-muted-foreground">Kumpulkan lencana dengan rajin berlatih. Yang masih abu-abu belum didapat.</p>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {badges.map((b) => (
+            <div key={b.id} className={"rounded-2xl p-3 text-center " + (b.earned ? "bg-secondary" : "bg-muted opacity-60")}>
+              <div className={"text-4xl " + (b.earned ? "" : "grayscale")} aria-hidden>{b.emoji}</div>
+              <p className="mt-1 text-sm font-bold">{b.title}</p>
+              <p className="text-xs text-muted-foreground">{b.earned ? "Didapat! 🎉" : b.hint + " (" + b.progress + ")"}</p>
+            </div>
+          ))}
+        </div>
+      </section>
 
       <HowToRead />
     </div>

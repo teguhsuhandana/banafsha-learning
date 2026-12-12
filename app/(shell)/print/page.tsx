@@ -14,6 +14,8 @@ export default function PrintPage() {
 
   const subjects = ["Matematika", "Bahasa Indonesia", "English", "IPAS", "Pendidikan Pancasila", "Seni & Budaya"];
 
+  const [enrich, setEnrich] = useState(false);
+
   const generateSheet = async () => {
     setLoading(true);
     // Ambil SEMUA soal mapel ini, buang yang rusak/kembar/butuh gambar atau suara, lalu pilih beragam.
@@ -25,18 +27,36 @@ export default function PrintPage() {
       if (data.length < 1000) break;
     }
     let pool = dedupeByPrompt(all.filter((q) => !q.audio && !q.visual && isGoodQuestion(q)));
-    if (subject === "Matematika") {
+    if (subject === "Matematika" && !enrich) {
       const inBook = pool.filter((q) => !isBeyondBook(q));
       if (inBook.length > 0) pool = inBook;
     }
+    const flagRes = await supabase.from("question_flags").select("question_id").limit(5000);
+    const flagged = new Set<string>((flagRes.error ? [] : flagRes.data || []).map((f: { question_id: string }) => f.question_id));
+    const clean = pool.filter((q) => !flagged.has(q.id));
+    if (clean.length > 0) pool = clean;
     const { picked } = pickFresh(pool, count, []);
     setQuestions(picked.map((q) => ({ ...q, options_json: parseOptions(q.options_json) })));
     setLoading(false);
   };
 
+  const [withKey, setWithKey] = useState(true);
   const handlePrint = () => {
     window.print();
   };
+
+  const items = questions.map((q) => ({ q, v: subject === "Matematika" ? parseVertical(String(q.prompt)) : null }));
+  let counter = 0;
+  const sumsPlus = items.filter((x) => x.v && x.v.op === "+").map((x) => ({ ...x, no: ++counter }));
+  const sumsMinus = items.filter((x) => x.v && x.v.op === "-").map((x) => ({ ...x, no: ++counter }));
+  const rest = items.filter((x) => !x.v).map((x) => ({ ...x, no: ++counter }));
+  const answerKey = [
+    ...sumsPlus.concat(sumsMinus).map((x) => ({ no: x.no, text: String(x.v!.op === "+" ? x.v!.a + x.v!.b : x.v!.a - x.v!.b) })),
+    ...rest.map((x) => {
+      const idx = (x.q.options_json || []).indexOf(x.q.answer);
+      return { no: x.no, text: idx >= 0 ? String.fromCharCode(65 + idx) + ". " + x.q.answer : String(x.q.answer) };
+    }),
+  ].sort((p, q) => p.no - q.no);
 
   return (
     <div className="p-8 max-w-4xl mx-auto mt-8">
@@ -60,6 +80,16 @@ export default function PrintPage() {
               <input type="number" value={count} onChange={(e) => setCount(parseInt(e.target.value))} className="w-full p-3 border rounded-2xl" />
             </div>
           </div>
+          {subject === "Matematika" && (
+            <label className="flex items-center gap-2 text-sm font-medium">
+              <input type="checkbox" checked={enrich} onChange={(e) => setEnrich(e.target.checked)} className="size-4" />
+              Termasuk soal pengayaan (di luar buku Kelas 2, misalnya ratusan dan tambah/kurang sampai 100)
+            </label>
+          )}
+          <label className="flex items-center gap-2 text-sm font-medium">
+            <input type="checkbox" checked={withKey} onChange={(e) => setWithKey(e.target.checked)} className="size-4" />
+            Sertakan kunci jawaban di halaman terakhir
+          </label>
           <div className="flex gap-4">
             <button onClick={generateSheet} disabled={loading} className="bg-primary text-primary-foreground text-white px-6 py-3 rounded-2xl font-bold hover:opacity-90">
               {loading ? "Memuat Soal..." : "📝 Siapkan Lembar Soal"}
@@ -91,44 +121,53 @@ export default function PrintPage() {
 
           {/* Daftar Soal */}
           <div className="space-y-8">
-            {(() => {
-              const items = questions.map((q) => ({ q, v: subject === "Matematika" ? parseVertical(String(q.prompt)) : null }));
-              const sums = items.filter((x) => x.v);
-              const rest = items.filter((x) => !x.v);
-              let n = 0;
-              return (
-                <>
-                  {(["+", "-"] as const).map((op) => {
-                    const group = sums.filter((x) => x.v!.op === op);
-                    if (group.length === 0) return null;
-                    return (
-                      <div key={op} className="break-inside-avoid">
-                        <p className="mb-4 text-lg font-bold">Matematika {op === "+" ? "Pertambahan" : "Pengurangan"}</p>
-                        <div className="grid grid-cols-3 gap-x-6 gap-y-10 sm:grid-cols-4">
-                          {group.map(({ v }, k) => (
-                            <div key={k}>
-                              <p className="mb-1 text-sm">{++n}.</p>
-                              <VerticalSum a={v!.a} b={v!.b} op={v!.op} className="text-3xl" />
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    );
-                  })}
-                  {rest.map(({ q }, k) => (
-                    <div key={k} className="break-inside-avoid">
-                      <p className="font-medium text-lg mb-2">{++n}. {q.prompt}</p>
-                      <div className="grid grid-cols-2 gap-2 pl-6">
-                        {(q.options_json || []).map((opt: string, j: number) => (
-                          <div key={j}>{String.fromCharCode(65 + j)}. {opt}</div>
-                        ))}
-                      </div>
+            {sumsPlus.length > 0 && (
+              <div className="break-inside-avoid">
+                <p className="mb-4 text-lg font-bold">Matematika Pertambahan</p>
+                <div className="grid grid-cols-3 gap-x-6 gap-y-10 sm:grid-cols-4">
+                  {sumsPlus.map((x) => (
+                    <div key={x.no}>
+                      <p className="mb-1 text-sm">{x.no}.</p>
+                      <VerticalSum a={x.v!.a} b={x.v!.b} op={x.v!.op} className="text-3xl" />
                     </div>
                   ))}
-                </>
-              );
-            })()}
+                </div>
+              </div>
+            )}
+            {sumsMinus.length > 0 && (
+              <div className="break-inside-avoid">
+                <p className="mb-4 text-lg font-bold">Matematika Pengurangan</p>
+                <div className="grid grid-cols-3 gap-x-6 gap-y-10 sm:grid-cols-4">
+                  {sumsMinus.map((x) => (
+                    <div key={x.no}>
+                      <p className="mb-1 text-sm">{x.no}.</p>
+                      <VerticalSum a={x.v!.a} b={x.v!.b} op={x.v!.op} className="text-3xl" />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+            {rest.map((x) => (
+              <div key={x.no} className="break-inside-avoid">
+                <p className="font-medium text-lg mb-2">{x.no}. {x.q.prompt}</p>
+                <div className="grid grid-cols-2 gap-2 pl-6">
+                  {(x.q.options_json || []).map((opt: string, j: number) => (
+                    <div key={j}>{String.fromCharCode(65 + j)}. {opt}</div>
+                  ))}
+                </div>
+              </div>
+            ))}
           </div>
+          {withKey && (
+            <div className="mt-10 break-before-page">
+              <h3 className="mb-3 text-xl font-bold">Kunci Jawaban</h3>
+              <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-4">
+                {answerKey.map((k) => (
+                  <p key={k.no}>{k.no}. {k.text}</p>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>
